@@ -237,7 +237,8 @@ page receives a public projection of it, not internal editor metadata.
 ### Event lifecycle
 
 - An event belongs to exactly one organization (`org_id`).
-- `slug` is unique per organization and immutable after publication.
+- `slug` is globally unique across all organizations (among non-deleted events) and immutable
+  after publication. Public event URLs use the slug without an organization qualifier.
 - `startDate <= endDate`.
 - `registrationStartAt < registrationEndAt`.
 - The registration window should fall before the event start for a normal event; the API returns

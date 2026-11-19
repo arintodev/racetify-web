@@ -77,7 +77,7 @@ export default function EventLayout({
             kind: "event",
             id: data.id,
             name: data.name,
-            subtitle: `${data.organization.name} · ${formatDateRange(data.startDate, data.endDate)}`,
+            subtitle: `${data.organization.name}`,
           }}
           navGroups={getEventNav(data.id)}
           breadcrumbs={[

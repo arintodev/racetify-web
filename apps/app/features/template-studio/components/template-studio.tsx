@@ -111,7 +111,7 @@ function StudioWorkspace({ eventId }: { eventId: string }) {
   }
 
   return (
-    <div className="-m-4 flex h-[calc(100svh-4rem)] flex-col overflow-hidden rounded-xl border bg-background md:-m-6">
+    <div className="-m-4 flex h-[calc(100svh-4rem)] flex-col overflow-hidden border bg-background md:-m-6">
       <StudioTopbar eventId={eventId} />
       <PreviewBanner />
       {!persistent ? (

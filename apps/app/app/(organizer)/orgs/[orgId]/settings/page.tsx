@@ -223,7 +223,7 @@ export default function OrganizationSettingsPage() {
 
   return (
     <RequirePermission permission="org:settings:update">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 w-full max-w-4xl mx-auto">
         <PageHeader
           title="Organization settings"
           description="Profile, contact details, and public branding."

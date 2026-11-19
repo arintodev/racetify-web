@@ -10,11 +10,21 @@ import {
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Camera, Loader2, Save, Trash2 } from "lucide-react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog"
 import {
   Alert,
   AlertDescription,
@@ -28,6 +38,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
+import { DatePicker } from "@workspace/ui/components/date-picker"
 import {
   Field,
   FieldDescription,
@@ -49,7 +60,14 @@ import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
-import { formatDateRange, initials, toDateTimeInput } from "@/lib/format"
+import { useCan } from "@/lib/auth/session-provider"
+import {
+  formatDateRange,
+  initials,
+  joinDateTime,
+  splitDateTime,
+  toDateTimeInput,
+} from "@/lib/format"
 import { eventStatuses } from "@/lib/status"
 
 const timezones = [
@@ -126,6 +144,10 @@ export default function EventSettingsPage() {
   const params = useParams<{ eventId: string }>()
   const eventId = params.eventId
   const queryClient = useQueryClient()
+  const router = useRouter()
+  const canViewOrgEvents = useCan("org:events:view")
+  const [deleteOpen, setDeleteOpen] = React.useState(false)
+  const [deleting, setDeleting] = React.useState(false)
 
   const eventQuery = useQuery({
     queryKey: queryKeys.event(eventId),
@@ -141,6 +163,12 @@ export default function EventSettingsPage() {
 
   const timezone = form.watch("timezone")
   const status = form.watch("status")
+  const startDate = form.watch("startDate")
+  const endDate = form.watch("endDate")
+  const registrationStartAt = form.watch("registrationStartAt")
+  const registrationEndAt = form.watch("registrationEndAt")
+  const registrationStart = splitDateTime(registrationStartAt)
+  const registrationEnd = splitDateTime(registrationEndAt)
   const errors = form.formState.errors
   const logoInputRef = React.useRef<HTMLInputElement>(null)
   const coverInputRef = React.useRef<HTMLInputElement>(null)
@@ -186,6 +214,7 @@ export default function EventSettingsPage() {
   }
 
   const eventStatus = eventStatuses[event.status as keyof typeof eventStatuses]
+  const canDelete = event.status === "draft"
 
   function pickFile(
     event: React.ChangeEvent<HTMLInputElement>,
@@ -302,9 +331,48 @@ export default function EventSettingsPage() {
     }
   }
 
+  async function deleteEvent(currentEvent: Schemas["EventDto"]) {
+    if (currentEvent.status !== "draft") return
+
+    const organizationId = currentEvent.organization.id
+    setDeleting(true)
+    try {
+      await getBrowserApi().request(`/v1/events/${eventId}`, {
+        method: "DELETE",
+      })
+
+      toast.success("Event deleted", { description: currentEvent.name })
+      router.replace(
+        canViewOrgEvents ? `/orgs/${organizationId}/events` : "/workspaces"
+      )
+
+      queryClient.removeQueries({ queryKey: ["event", eventId] })
+      queryClient.removeQueries({ queryKey: queryKeys.accessEvent(eventId) })
+      void queryClient.invalidateQueries({
+        queryKey: ["org", organizationId, "events"],
+      })
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.orgOverview(organizationId),
+      })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.workspaces() })
+    } catch (deleteError) {
+      const message =
+        deleteError instanceof ApiError
+          ? (deleteError.issues[0]?.message ??
+            deleteError.detail ??
+            "Could not delete the event.")
+          : "Could not delete the event. Try again."
+      toast.error("Could not delete event", { description: message })
+      void queryClient.invalidateQueries({ queryKey: queryKeys.event(eventId) })
+    } finally {
+      setDeleting(false)
+      setDeleteOpen(false)
+    }
+  }
+
   return (
     <RequirePermission permission="event:settings:update">
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-6 w-full max-w-4xl mx-auto">
         <PageHeader
           title="Event settings"
           description={`${event.name} · ${formatDateRange(event.startDate, event.endDate)} · ${event.organization.name}`}
@@ -491,21 +559,31 @@ export default function EventSettingsPage() {
               <FieldGroup className="grid gap-5 md:grid-cols-2">
                 <Field data-invalid={Boolean(errors.startDate)}>
                   <FieldLabel htmlFor="event-start">Start date</FieldLabel>
-                  <Input
+                  <DatePicker
                     id="event-start"
-                    type="date"
+                    value={startDate}
                     aria-invalid={Boolean(errors.startDate)}
-                    {...form.register("startDate")}
+                    onChange={(value) => {
+                      form.setValue("startDate", value, {
+                        shouldValidate: true,
+                      })
+                      if (endDate) void form.trigger("endDate")
+                    }}
                   />
                   <FieldError errors={[errors.startDate]} />
                 </Field>
                 <Field data-invalid={Boolean(errors.endDate)}>
                   <FieldLabel htmlFor="event-end">End date</FieldLabel>
-                  <Input
+                  <DatePicker
                     id="event-end"
-                    type="date"
+                    value={endDate}
+                    from={startDate}
                     aria-invalid={Boolean(errors.endDate)}
-                    {...form.register("endDate")}
+                    onChange={(value) =>
+                      form.setValue("endDate", value, {
+                        shouldValidate: true,
+                      })
+                    }
                   />
                   <FieldError errors={[errors.endDate]} />
                 </Field>
@@ -513,24 +591,89 @@ export default function EventSettingsPage() {
                   <FieldLabel htmlFor="registration-open">
                     Registration opens
                   </FieldLabel>
-                  <Input
-                    id="registration-open"
-                    type="datetime-local"
-                    aria-invalid={Boolean(errors.registrationStartAt)}
-                    {...form.register("registrationStartAt")}
-                  />
+                  <div className="flex gap-2">
+                    <div className="min-w-0 flex-1">
+                      <DatePicker
+                        id="registration-open"
+                        value={registrationStart.date}
+                        aria-invalid={Boolean(errors.registrationStartAt)}
+                        onChange={(date) => {
+                          form.setValue(
+                            "registrationStartAt",
+                            joinDateTime(date, registrationStart.time),
+                            { shouldValidate: true }
+                          )
+                          if (registrationEndAt) {
+                            void form.trigger("registrationEndAt")
+                          }
+                        }}
+                      />
+                    </div>
+                    <Input
+                      type="time"
+                      step={60}
+                      aria-label="Registration opens time"
+                      className="w-36 shrink-0"
+                      disabled={!registrationStart.date}
+                      value={
+                        registrationStart.date ? registrationStart.time : ""
+                      }
+                      onChange={(event) => {
+                        form.setValue(
+                          "registrationStartAt",
+                          joinDateTime(
+                            registrationStart.date,
+                            event.target.value
+                          ),
+                          { shouldValidate: true }
+                        )
+                        if (registrationEndAt) {
+                          void form.trigger("registrationEndAt")
+                        }
+                      }}
+                    />
+                  </div>
                   <FieldError errors={[errors.registrationStartAt]} />
                 </Field>
                 <Field data-invalid={Boolean(errors.registrationEndAt)}>
                   <FieldLabel htmlFor="registration-close">
                     Registration closes
                   </FieldLabel>
-                  <Input
-                    id="registration-close"
-                    type="datetime-local"
-                    aria-invalid={Boolean(errors.registrationEndAt)}
-                    {...form.register("registrationEndAt")}
-                  />
+                  <div className="flex gap-2">
+                    <div className="min-w-0 flex-1">
+                      <DatePicker
+                        id="registration-close"
+                        value={registrationEnd.date}
+                        from={registrationStart.date}
+                        aria-invalid={Boolean(errors.registrationEndAt)}
+                        onChange={(date) =>
+                          form.setValue(
+                            "registrationEndAt",
+                            joinDateTime(date, registrationEnd.time),
+                            { shouldValidate: true }
+                          )
+                        }
+                      />
+                    </div>
+                    <Input
+                      type="time"
+                      step={60}
+                      aria-label="Registration closes time"
+                      className="w-36 shrink-0"
+                      disabled={!registrationEnd.date}
+                      value={registrationEnd.date ? registrationEnd.time : ""}
+                      onChange={(event) =>
+                        form.setValue(
+                          "registrationEndAt",
+                          joinDateTime(
+                            registrationEnd.date,
+                            event.target.value
+                          ),
+                          { shouldValidate: true }
+                        )
+                      }
+                    />
+                  </div>
                   <FieldError errors={[errors.registrationEndAt]} />
                 </Field>
                 <Field data-invalid={Boolean(errors.timezone)}>
@@ -635,6 +778,61 @@ export default function EventSettingsPage() {
             </Button>
           </div>
         </form>
+
+        <Card className="border-destructive/40">
+          <CardHeader>
+            <CardTitle className="text-destructive">Danger zone</CardTitle>
+            <CardDescription>
+              Deleting an event removes it from the workspace and public pages.
+              The data is retained, but team and public access stop immediately.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-muted-foreground">
+              {canDelete
+                ? "This action cannot be undone from the workspace."
+                : "Only draft events can be deleted. To retire a published event, set its status to Cancelled instead."}
+            </p>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={!canDelete}
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 />
+              Delete event
+            </Button>
+          </CardContent>
+        </Card>
+
+        <AlertDialog
+          open={deleteOpen}
+          onOpenChange={(open) => {
+            if (!open && !deleting) setDeleteOpen(false)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete “{event.name}”?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This removes the event from the workspace and all public pages.
+                The data is retained and the event slug becomes reusable, but
+                team and public access stop immediately.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                disabled={deleting}
+                onClick={() => void deleteEvent(event)}
+              >
+                {deleting ? <Loader2 className="animate-spin" /> : <Trash2 />}
+                {deleting ? "Deleting…" : "Delete event"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </RequirePermission>
   )

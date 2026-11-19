@@ -73,6 +73,7 @@ export function UploadDestinationPicker({
                   <DestinationCard
                     key={collection.id}
                     name={collection.name}
+                    description={collection.description || 'No description'}
                     checked={value === collection.id}
                     onSelect={() => onChange(collection.id)}
                   >

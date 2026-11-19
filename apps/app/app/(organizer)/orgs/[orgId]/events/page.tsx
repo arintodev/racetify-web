@@ -33,6 +33,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
+import { DatePicker } from "@workspace/ui/components/date-picker"
 import {
   Field,
   FieldError,
@@ -61,7 +62,7 @@ import { EmptyState } from "@/components/empty-state"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
-import { formatDateRange } from "@/lib/format"
+import { formatDateRange, joinDateTime, splitDateTime } from "@/lib/format"
 import { eventStatuses } from "@/lib/status"
 
 const PAGE_SIZE = 24
@@ -158,6 +159,12 @@ function CreateEventSheet({
   })
   const errors = form.formState.errors
   const timezone = form.watch("timezone")
+  const startDate = form.watch("startDate")
+  const endDate = form.watch("endDate")
+  const registrationStartAt = form.watch("registrationStartAt")
+  const registrationEndAt = form.watch("registrationEndAt")
+  const registrationStart = splitDateTime(registrationStartAt)
+  const registrationEnd = splitDateTime(registrationEndAt)
 
   React.useEffect(() => {
     if (!open) {
@@ -243,48 +250,118 @@ function CreateEventSheet({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.startDate)}>
                 <FieldLabel htmlFor="event-start">Start date</FieldLabel>
-                <Input
+                <DatePicker
                   id="event-start"
-                  type="date"
+                  value={startDate}
                   aria-invalid={Boolean(errors.startDate)}
-                  {...form.register("startDate")}
+                  onChange={(value) => {
+                    form.setValue("startDate", value, {
+                      shouldValidate: true,
+                    })
+                    if (endDate) void form.trigger("endDate")
+                  }}
                 />
                 <FieldError errors={[errors.startDate]} />
               </Field>
               <Field data-invalid={Boolean(errors.endDate)}>
                 <FieldLabel htmlFor="event-end">End date</FieldLabel>
-                <Input
+                <DatePicker
                   id="event-end"
-                  type="date"
+                  value={endDate}
+                  from={startDate}
                   aria-invalid={Boolean(errors.endDate)}
-                  {...form.register("endDate")}
+                  onChange={(value) =>
+                    form.setValue("endDate", value, {
+                      shouldValidate: true,
+                    })
+                  }
                 />
                 <FieldError errors={[errors.endDate]} />
               </Field>
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4">
               <Field data-invalid={Boolean(errors.registrationStartAt)}>
                 <FieldLabel htmlFor="registration-open">
                   Registration opens
                 </FieldLabel>
-                <Input
-                  id="registration-open"
-                  type="datetime-local"
-                  aria-invalid={Boolean(errors.registrationStartAt)}
-                  {...form.register("registrationStartAt")}
-                />
+                <div className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <DatePicker
+                      id="registration-open"
+                      value={registrationStart.date}
+                      aria-invalid={Boolean(errors.registrationStartAt)}
+                      onChange={(date) => {
+                        form.setValue(
+                          "registrationStartAt",
+                          joinDateTime(date, registrationStart.time),
+                          { shouldValidate: true }
+                        )
+                        if (registrationEndAt) {
+                          void form.trigger("registrationEndAt")
+                        }
+                      }}
+                    />
+                  </div>
+                  <Input
+                    type="time"
+                    step={60}
+                    aria-label="Registration opens time"
+                    className="w-36 shrink-0"
+                    disabled={!registrationStart.date}
+                    value={registrationStart.date ? registrationStart.time : ""}
+                    onChange={(event) => {
+                      form.setValue(
+                        "registrationStartAt",
+                        joinDateTime(
+                          registrationStart.date,
+                          event.target.value
+                        ),
+                        { shouldValidate: true }
+                      )
+                      if (registrationEndAt) {
+                        void form.trigger("registrationEndAt")
+                      }
+                    }}
+                  />
+                </div>
                 <FieldError errors={[errors.registrationStartAt]} />
               </Field>
               <Field data-invalid={Boolean(errors.registrationEndAt)}>
                 <FieldLabel htmlFor="registration-close">
                   Registration closes
                 </FieldLabel>
-                <Input
-                  id="registration-close"
-                  type="datetime-local"
-                  aria-invalid={Boolean(errors.registrationEndAt)}
-                  {...form.register("registrationEndAt")}
-                />
+                <div className="flex gap-2">
+                  <div className="min-w-0 flex-1">
+                    <DatePicker
+                      id="registration-close"
+                      value={registrationEnd.date}
+                      from={registrationStart.date}
+                      aria-invalid={Boolean(errors.registrationEndAt)}
+                      onChange={(date) =>
+                        form.setValue(
+                          "registrationEndAt",
+                          joinDateTime(date, registrationEnd.time),
+                          { shouldValidate: true }
+                        )
+                      }
+                    />
+                  </div>
+                  <Input
+                    type="time"
+                    step={60}
+                    aria-label="Registration closes time"
+                    className="w-36 shrink-0"
+                    disabled={!registrationEnd.date}
+                    value={registrationEnd.date ? registrationEnd.time : ""}
+                    onChange={(event) =>
+                      form.setValue(
+                        "registrationEndAt",
+                        joinDateTime(registrationEnd.date, event.target.value),
+                        { shouldValidate: true }
+                      )
+                    }
+                  />
+                </div>
                 <FieldError errors={[errors.registrationEndAt]} />
               </Field>
             </div>

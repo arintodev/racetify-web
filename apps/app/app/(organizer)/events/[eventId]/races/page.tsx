@@ -330,7 +330,7 @@ function RaceSheet({
               </Field>
               <Field data-invalid={Boolean(errors.cutOffDurationMinutes)}>
                 <FieldLabel htmlFor="race-cutoff">
-                  Cut-off duration (minutes)
+                  Cut-off duration (min)
                 </FieldLabel>
                 <Input
                   id="race-cutoff"

@@ -76,6 +76,19 @@ export function toDateTimeInput(value: string): string {
   return value.slice(0, 16)
 }
 
+/** Splits a `YYYY-MM-DDTHH:mm` value into date and time parts, defaulting the time to 09:00. */
+export function splitDateTime(value: string) {
+  return {
+    date: value.slice(0, 10),
+    time: value.slice(11, 16) || "09:00",
+  }
+}
+
+/** Joins date and time parts into a `YYYY-MM-DDTHH:mm` value, defaulting the time to 09:00. */
+export function joinDateTime(date: string, time: string) {
+  return `${date}T${time || "09:00"}`
+}
+
 export function formatDistance(distanceKm: number): string {
   const value = Number.isInteger(distanceKm)
     ? distanceKm.toString()
