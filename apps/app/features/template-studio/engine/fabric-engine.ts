@@ -398,9 +398,9 @@ export class EditorEngine {
     if (this.disposed) return null
     try {
       return this.canvas.toDataURL({
-        format: "png",
+        format: "webp",
         multiplier: THUMBNAIL_MULTIPLIER,
-        quality: 1,
+        quality: 0.8,
       })
     } catch {
       return null

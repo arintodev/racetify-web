@@ -17,6 +17,8 @@ export const PLACEHOLDER_KEYS = [
   "OVERALL_RANK",
   "GENDER_RANK",
   "CATEGORY_RANK",
+  "CERTIFICATE_NUMBER",
+  "ISSUE_DATE",
 ] as const
 
 export type PlaceholderKey = (typeof PLACEHOLDER_KEYS)[number]

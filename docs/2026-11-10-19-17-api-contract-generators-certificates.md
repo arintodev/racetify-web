@@ -55,11 +55,18 @@ batch generation requires `event:generators:manage`.
 
 | Method | Path | Permission | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/v1/events/{eventId}/generator-templates` | `event:generators:manage` | List templates by scope |
+| `GET` | `/v1/events/{eventId}/generator-templates` | `event:generators:manage` | List templates by scope/format |
+| `GET` | `/v1/events/{eventId}/generator-templates/summaries` | `event:generators:manage` | Content-free template list |
 | `POST` | `/v1/events/{eventId}/generator-templates` | `event:generators:manage` | Create a template |
 | `GET` | `/v1/events/{eventId}/generator-templates/{templateId}` | `event:generators:manage` | Template detail/content |
 | `PATCH` | `/v1/events/{eventId}/generator-templates/{templateId}` | `event:generators:manage` | Update metadata/content/version |
 | `DELETE` | `/v1/events/{eventId}/generator-templates/{templateId}` | `event:generators:manage` | Delete an unused template |
+| `POST` | `…/{templateId}/assets` | `event:generators:manage` | Create a presigned studio-asset upload |
+| `POST` | `…/{templateId}/assets/{assetId}/complete` | `event:generators:manage` | Validate a studio asset |
+| `DELETE` | `…/{templateId}/assets/{assetId}` | `event:generators:manage` | Delete an unused studio asset |
+| `POST` | `…/{templateId}/thumbnail` | `event:generators:manage` | Create a presigned WebP thumbnail upload |
+| `POST` | `…/{templateId}/thumbnail/complete` | `event:generators:manage` | Store the thumbnail |
+| `DELETE` | `…/{templateId}/thumbnail` | `event:generators:manage` | Clear the thumbnail |
 | `POST` | `/v1/events/{eventId}/generator-templates/{templateId}/preview` | `event:generators:manage` | Render a preview |
 | `GET` | `/v1/events/{eventId}/fonts` | `event:generators:manage` | Fonts available to the event |
 
@@ -71,6 +78,7 @@ batch generation requires `event:generators:manage`.
 | `GET` | `/v1/events/{eventId}/generated-documents` | `event:generators:manage` | List generation jobs |
 | `GET` | `/v1/events/{eventId}/generated-documents/{documentJobId}` | `event:generators:manage` | Job status and results |
 | `GET` | `/v1/events/{eventId}/generated-documents/{documentJobId}/download` | `event:generators:manage` | Signed ZIP download |
+| `GET` | `/v1/events/{eventId}/generated-documents/{documentJobId}/print` | `event:generators:manage` | Signed auto-fit print PDF |
 | `POST` | `/v1/events/{eventId}/generated-documents/{documentJobId}/cancel` | `event:generators:manage` | Cancel a pending job |
 
 ### Certificates
@@ -95,8 +103,11 @@ generation also creates `certificates` rows with unique numbers.
 | Parameter | Type | Notes |
 | --- | --- | --- |
 | `scope` | `bib, certificate` | Default both |
+| `format` | `svg, json, studio` | Comma-separated; default all |
 
-Templates are a small bounded list per event.
+Templates are a small bounded list per event. The summaries endpoint returns the same identity and
+display metadata without `content`, plus `objectCount`, `dpi`, and signed thumbnail fields. Callers
+that only need a picker should use it.
 
 ### Certificate rows
 
@@ -127,15 +138,40 @@ type GeneratorTemplateDTO = {
   eventId: string
   name: string
   scope: "bib" | "certificate"
-  format: "svg" | "json"
+  format: "svg" | "json" | "studio"
   content: string
   width: number
   height: number
   unit: "mm" | "px"
   version: number
   outputMimeType: "image/png" | "application/pdf"
+  objectCount: number
+  dpi: number
+  thumbnailUrl: string | null
+  thumbnailExpiresAt: string | null
+  thumbnailUpdatedAt: string | null
+  /** Studio detail only: asset references with signed download URLs. */
+  assets?: TemplateAssetDTO[]
   createdAt: string
   updatedAt: string
+}
+
+type GeneratorTemplateSummaryDTO = Omit<GeneratorTemplateDTO, "content" | "assets">
+
+type TemplateAssetDTO = {
+  id: string
+  kind: "image" | "font"
+  fileName: string
+  mimeType: string
+  size: number
+  widthPx: number | null
+  heightPx: number | null
+  fontFamily: string | null
+  fontWeight: number | null
+  fontStyle: "normal" | "italic" | null
+  fontFormat: "woff2" | "woff" | "ttf" | "otf" | null
+  downloadUrl: string
+  expiresAt: string | null
 }
 
 type FontDTO = {
@@ -179,11 +215,24 @@ type GeneratedDocumentJobDTO = {
     downloadUrl: string | null
     expiresAt: string | null
     fileCount: number
+    /** Studio bib jobs only. */
+    printAvailable: boolean
+    printPageCount: number
+    printPaper: "a3" | "a4"
+    printPerSheet: 1 | 2 | 4 | 6 | 8
   } | null
   error: { code: string; message: string } | null
   createdAt: string
   startedAt: string | null
   completedAt: string | null
+}
+
+type DocumentPrintDTO = {
+  downloadUrl: string
+  expiresAt: string | null
+  pageCount: number
+  paper: "a3" | "a4"
+  perSheet: 1 | 2 | 4 | 6 | 8
 }
 
 type CertificateRowDTO = {
@@ -215,18 +264,46 @@ server-rendered PNG or PDF URL; the API does not return raw SVG to the browser.
 - A template belongs to one event and one scope (`bib` or `certificate`).
 - `format = svg` accepts sanitized SVG; `format = json` accepts the structured template format. Both
   are limited to 1 MB.
+- `format = studio` stores the native Template Studio document (canvas, objects, example data, and
+  asset/font references) up to 2 MB. Studio JSON is **not** passed through the SVG/HTML sanitizer;
+  it is validated structurally (schema version, object/asset/font limits, path size, references).
+  Image and font bytes live in object storage; the document carries IDs and metadata only.
+- `width`, `height`, `unit`, `dpi`, and `objectCount` are derived from the studio canvas on create
+  and update. Scope and format are immutable after create.
 - SVG is sanitized server-side: no scripts, event handlers, external styles, external images, or
   `<foreignObject>`. Unsafe templates → `422 template_unsafe`.
 - `width` and `height` are positive; `unit` is `mm` or `px`.
 - Updating content increments `version` atomically. Existing generated documents keep their original
-  version.
+  version. Studio saves are **last-write-wins**; no `If-Match` precondition is required.
 - A template used by a running or completed generation job can be updated; new jobs use the new
   version. Deleting a template referenced by any generated document or certificate →
   `409 template_in_use`; archive instead.
 - Variables are declared in the template and mapped from participant/registration/event data:
-  `bibNumber`, `bibName`, `firstName`, `lastName`, `raceName`, `categoryName`, `eventName`,
-  `eventLogo`, `sponsorLogo`, `certificateNumber`, `issueDate`, `finishStatus`.
-- Unknown variables → `422 unknown_template_variable`.
+  `bibNumber`, `bibName`, `firstName`, `lastName`, `fullName`, `gender`, `country`, `distance`,
+  `raceName`, `categoryName`, `eventName`, `eventLogo`, `sponsorLogo`, `certificateNumber`,
+  `issueDate`, `finishStatus`, `finishTime`, `overallRank`, `genderRank`, `categoryRank`.
+- Studio text uses `{UPPER_CASE}` tags that map to the variables above (`{FULL_NAME}`, `{BIB}`,
+  `{FINISH_TIME}`, …). Unknown tags stay literal in the rendered output.
+- Unknown `{{variables}}` in svg/json templates → `422 unknown_template_variable`.
+
+### Studio assets
+
+- Uploads use a presigned PUT to the private bucket, then a `complete` call that validates the
+  object's size and magic bytes.
+- Images: PNG/JPEG/WebP ≤ 5 MiB. Fonts: WOFF2/WOFF/TTF/OTF ≤ 2 MiB. Thumbnails: WebP ≤ 1 MiB.
+- Asset URLs are short-lived signed URLs.
+- Server rendering loads TrueType/OpenType fonts only; a generation job that references WOFF/WOFF2
+  returns `422 template_not_renderable`.
+
+### Studio generation
+
+- Studio templates can be used with `POST /generated-documents` for both `type: "bib"` and
+  `type: "certificate"`. Both generators require a studio template; SVG/JSON templates are rejected
+  with `422 studio_template_required`.
+- Certificate studio templates can use `{CERTIFICATE_NUMBER}` and `{ISSUE_DATE}` in addition to the
+  participant, race, and result tags.
+- Result tags (`{FINISH_TIME}`, `{OVERALL_RANK}`, `{GENDER_RANK}`, `{CATEGORY_RANK}`) are populated
+  only from published, official, finished results; otherwise they render empty.
 
 ### Preview
 
@@ -265,16 +342,26 @@ server-rendered PNG or PDF URL; the API does not return raw SVG to the browser.
     "categoryId": null,
     "registrationIds": null,
     "status": "confirmed"
-  }
+  },
+  "print": { "paper": "a3", "perSheet": 4 }
 }
 ```
 
-- `recipientFilter` selects registrations in the event. At least one of `raceId`, `categoryId`, or
-  `registrationIds` is required; an empty filter would target the whole event and is rejected with
-  `422 recipient_filter_required`.
+- `recipientFilter` selects registrations in the event. At least one of `raceId`, `categoryId`,
+  `registrationIds`, or a non-empty `status` is required (the generators’ “All races” path). An
+  entirely empty filter is rejected with `422 recipient_filter_required`. Statuses: `pending`,
+  `confirmed`, `cancelled`, `refunded`.
+- `print` is optional. `paper` is `a3` (default) or `a4`; `perSheet` is `1 | 2 | 4 | 6 | 8`
+  (defaults: 4 on A3, 2 on A4). It is stored on the job and only affects studio bib jobs.
 - The server resolves recipients, rejects the request if the count exceeds 10,000
   (`422 batch_too_large`), and returns `202` with a job.
 - The job renders one output per registration, writes files to object storage, and produces a ZIP.
+- **Studio bib jobs also produce an auto-fit print PDF.** The organizer picks A3/A4 and 1/2/4/6/8
+  bibs per sheet; the server chooses the paper orientation and grid that maximize bib size, with no
+  margins, gutters, crop marks, or bleed. Sheets are 300 DPI; the PDF has correct physical page
+  sizes. SVG/JSON bib jobs and certificate jobs have no print artifact. If the print PDF cannot be
+  composed, the job fails with the job error code `print_failed`; a studio bib job never completes
+  without its print artifact.
 - Idempotency: the same `Idempotency-Key` returns the same job; a new key with the same filter
   creates a new job.
 - Downloads are signed and expire after 15 minutes. A completed job can be downloaded repeatedly by
@@ -324,12 +411,18 @@ server-rendered PNG or PDF URL; the API does not return raw SVG to the browser.
 | 409 | `generated_document_not_ready` | Download before completion |
 | 409 | `job_cancelled` | Operation on a cancelled job |
 | 422 | `template_unsafe` | Unsafe SVG/HTML content |
-| 422 | `template_too_large` | Over 1 MB |
+| 422 | `template_too_large` | Over 1 MB (svg/json) or 2 MB (studio) |
 | 422 | `unknown_template_variable` | Variable not in the catalog |
+| 422 | `invalid_studio_content` | Malformed or unsupported studio JSON |
+| 422 | `not_studio_template` | Asset/thumbnail operation on a non-studio template |
+| 422 | `template_not_renderable` | Studio template uses unsupported fonts or incomplete assets |
 | 422 | `font_unavailable` | Referenced font is disabled/missing |
 | 422 | `recipient_filter_required` | Empty recipient filter |
 | 422 | `batch_too_large` | Over 10,000 recipients |
 | 422 | `invalid_template_scope` | Bib job with a certificate template or vice versa |
+| 422 | `invalid_print_paper` | Print paper is not `a3` or `a4` |
+| 422 | `invalid_print_per_sheet` | Per-sheet count is not 1, 2, 4, 6, or 8 |
+| 404 | `print_not_available` | The job has no print document (non-studio, legacy) |
 | 409 | `certificate_not_revocable` | Certificate is pending/failed |
 
 ---

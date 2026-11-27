@@ -18,6 +18,10 @@ import type { PublicRegistrationConfig } from "./types"
 import { formatCurrency, formatDistance } from "@/lib/format"
 
 import { ParticipantCard } from "./participant-card"
+import {
+  isRaceUnavailable,
+  raceStartingPrice,
+} from "./schema"
 import type { RegistrationValues } from "./types"
 
 export function ParticipantStep({
@@ -43,6 +47,7 @@ export function ParticipantStep({
   const maxReached = fields.length >= config.maxParticipantsPerOrder
   const single = config.maxParticipantsPerOrder === 1
   const onlyRace = config.races.length === 1 ? config.races[0] : undefined
+  const onlyRaceUnavailable = onlyRace ? isRaceUnavailable(onlyRace) : false
 
   function handleAdd(raceId: string) {
     onAddParticipant(raceId)
@@ -100,13 +105,13 @@ export function ParticipantStep({
             variant="outline"
             className="h-auto w-full border-dashed py-4"
             onClick={() => {
-              if (onlyRace) {
+              if (onlyRace && !onlyRaceUnavailable) {
                 onAddParticipant(onlyRace.race.id)
                 return
               }
               setAddOpen(true)
             }}
-            disabled={maxReached}
+            disabled={maxReached || onlyRaceUnavailable}
           >
             <Plus />
             Add another participant ({fields.length} of{" "}
@@ -134,30 +139,41 @@ export function ParticipantStep({
           </SheetHeader>
 
           <div className="flex flex-col gap-2 px-4">
-            {config.races.map((raceConfig) => (
-              <div
-                key={raceConfig.race.id}
-                className="flex items-center justify-between gap-3 rounded-lg border p-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    {raceConfig.race.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDistance(raceConfig.race.distanceKm)} ·{" "}
-                    {formatCurrency(raceConfig.fee)}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  className="h-11 shrink-0 sm:h-9"
-                  onClick={() => handleAdd(raceConfig.race.id)}
+            {config.races.map((raceConfig) => {
+              const unavailable = isRaceUnavailable(raceConfig)
+              const startingPrice = raceStartingPrice(raceConfig)
+              const priceCopy =
+                startingPrice === null
+                  ? "Full"
+                  : startingPrice === raceConfig.fee
+                    ? formatCurrency(raceConfig.fee)
+                    : `From ${formatCurrency(startingPrice)}`
+
+              return (
+                <div
+                  key={raceConfig.race.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border p-3"
                 >
-                  Add
-                </Button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">
+                      {raceConfig.race.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDistance(raceConfig.race.distanceKm)} · {priceCopy}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-11 shrink-0 sm:h-9"
+                    onClick={() => handleAdd(raceConfig.race.id)}
+                    disabled={unavailable}
+                  >
+                    {unavailable ? "Full" : "Add"}
+                  </Button>
+                </div>
+              )
+            })}
           </div>
         </SheetContent>
       </Sheet>

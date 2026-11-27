@@ -1,5 +1,6 @@
 import {
   Award,
+  BadgePercent,
   Bell,
   Building2,
   CalendarDays,
@@ -159,6 +160,12 @@ export function getEventNav(eventId: string): NavGroup[] {
           href: `${base}/payments`,
           icon: CreditCard,
           permission: "event:payments:view",
+        },
+        {
+          title: "Promo codes",
+          href: `${base}/promo-codes`,
+          icon: BadgePercent,
+          permission: "event:orders:view",
         },
       ],
     },

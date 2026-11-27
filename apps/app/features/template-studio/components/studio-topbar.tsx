@@ -43,6 +43,15 @@ function SaveStatus() {
     )
   }
 
+  if (saveState === "offline") {
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <TriangleAlert className="size-3" />
+        Offline — retrying
+      </span>
+    )
+  }
+
   if (saveState === "dirty") {
     return (
       <span className="text-xs text-muted-foreground">Unsaved changes</span>
@@ -52,7 +61,7 @@ function SaveStatus() {
   return (
     <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <Check className="size-3" />
-      Saved locally
+      Saved
       {savedAt
         ? ` · ${new Date(savedAt).toLocaleTimeString([], {
             hour: "2-digit",

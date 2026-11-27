@@ -11,6 +11,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react"
+import { queryKeys } from "@workspace/api-client"
+import { useQueryClient } from "@tanstack/react-query"
 import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
@@ -79,6 +81,7 @@ const SCOPE_LABELS: Record<ScopeFilter, string> = {
 
 export function TemplateLibrary({ eventId }: { eventId: string }) {
   const { repository } = getTemplateRepository()
+  const queryClient = useQueryClient()
   const [drafts, setDrafts] = React.useState<DraftSummary[] | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [newOpen, setNewOpen] = React.useState(false)
@@ -104,6 +107,12 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
     void reload()
   }, [reload])
 
+  const invalidateTemplates = React.useCallback(() => {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.templates(eventId),
+    })
+  }, [eventId, queryClient])
+
   React.useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("scope")
     if (requested === "bib" || requested === "certificate") {
@@ -124,7 +133,8 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
   async function duplicateDraft(draft: DraftSummary): Promise<void> {
     try {
       await repository.duplicate(eventId, draft.id)
-      toast.success("Draft duplicated")
+      toast.success("Template duplicated")
+      invalidateTemplates()
       await reload()
     } catch (duplicateError) {
       toast.error(
@@ -152,8 +162,9 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
     if (!deleteId) return
     try {
       await repository.delete(eventId, deleteId)
-      toast.success("Draft deleted")
+      toast.success("Template deleted")
       setDeleteId(null)
+      invalidateTemplates()
       await reload()
     } catch (deleteError) {
       toast.error(
@@ -170,6 +181,7 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
       const document = await readTemplateFile(file)
       await repository.create(eventId, document)
       toast.success("Template imported", { description: document.name })
+      invalidateTemplates()
       await reload()
     } catch (importError) {
       if (importError instanceof TemplateValidationError) {
@@ -189,7 +201,7 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Template Studio"
-        description="Design bib and certificate templates with dynamic participant data. Drafts stay in this browser until template storage is available."
+        description="Design bib and certificate templates with dynamic participant data. Templates are saved to this event and shared with your team."
         actions={
           <>
             <input
@@ -220,11 +232,11 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
 
       <Alert>
         <FileJson />
-        <AlertTitle>Local drafts</AlertTitle>
+        <AlertTitle>Event templates</AlertTitle>
         <AlertDescription>
-          These drafts are stored in this browser only. They are not yet used by
-          bib or certificate generation. Export anything you want to keep or
-          move to another device.
+          Templates are saved to this event. Studio templates can generate bibs;
+          certificate generation support is coming next. Export a template to
+          keep a portable JSON copy.
         </AlertDescription>
       </Alert>
 
@@ -309,11 +321,11 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
                 href={`/events/${eventId}/template-studio/${draft.id}`}
                 className="flex aspect-[4/3] items-center justify-center border-b bg-muted/40"
               >
-                {draft.thumbnailDataUrl ? (
-                  // Data URLs are generated locally; the Next image optimizer is unnecessary.
+                {draft.thumbnailUrl ? (
+                  // Signed storage URLs expire; the Next image optimizer is unnecessary.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={draft.thumbnailDataUrl}
+                    src={draft.thumbnailUrl}
                     alt={`${draft.name} preview`}
                     className="h-full w-full object-contain"
                   />
@@ -391,7 +403,10 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
         eventId={eventId}
         open={newOpen}
         onOpenChange={setNewOpen}
-        onCreated={() => void reload()}
+        onCreated={() => {
+          invalidateTemplates()
+          void reload()
+        }}
         defaultScope={scope === "all" ? "certificate" : scope}
       />
 
@@ -403,10 +418,10 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this draft?</AlertDialogTitle>
+            <AlertDialogTitle>Delete this template?</AlertDialogTitle>
             <AlertDialogDescription>
-              The draft and its embedded images and fonts are removed from this
-              browser. This cannot be undone.
+              The template and its images and fonts are removed for everyone on
+              this event. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -415,7 +430,7 @@ export function TemplateLibrary({ eventId }: { eventId: string }) {
               variant="destructive"
               onClick={() => void confirmDelete()}
             >
-              Delete draft
+              Delete template
             </AlertDialogCancel>
           </AlertDialogFooter>
         </AlertDialogContent>

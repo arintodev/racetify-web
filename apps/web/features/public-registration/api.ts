@@ -3,11 +3,32 @@ import type { Schemas } from "@workspace/api-client"
 import type {
   PublicRegistrationConfig,
   RegistrationPhase,
+  RegistrationPricePhase,
   RegistrationValues,
 } from "./types"
 
 function normalizePhase(value: string): RegistrationPhase {
   return value === "upcoming" || value === "closed" ? value : "open"
+}
+
+/**
+ * Maps a public price phase, defaulting fields absent from a pre-deploy cached payload so the
+ * wizard never renders `undefined`.
+ */
+function toPricePhase(
+  phase: Schemas["PublicRegistrationPhaseDto"] | null | undefined
+): RegistrationPricePhase | null {
+  if (!phase) return null
+
+  return {
+    name: phase.name,
+    price: phase.price,
+    startsAt: phase.startsAt ?? "",
+    endsAt: phase.endsAt,
+    quota: phase.quota ?? 0,
+    remaining: phase.remaining ?? null,
+    soldOut: phase.soldOut ?? false,
+  }
 }
 
 /** Converts the API registration config into the shape the wizard renders. */
@@ -35,6 +56,7 @@ export function toRegistrationConfig(
         distanceKm: race.distanceKm,
         startTime: race.startTime,
         maxParticipants: race.capacity,
+        spotsTaken: race.spotsTaken ?? 0,
       },
       categories: race.categories.map((category) => ({
         id: category.id,
@@ -43,8 +65,14 @@ export function toRegistrationConfig(
         gender: category.gender,
         minAge: category.minAge,
         maxAge: category.maxAge,
+        quota: category.quota ?? 0,
+        spotsTaken: category.spotsTaken ?? 0,
+        price: category.price,
       })),
       fee: race.fee,
+      baseFee: race.baseFee,
+      activePhase: toPricePhase(race.activePhase),
+      nextPhase: toPricePhase(race.nextPhase),
     })),
     registrationOpen: dto.registrationOpen,
     maxParticipantsPerOrder: Math.max(1, dto.maxParticipantsPerOrder),
@@ -60,9 +88,13 @@ function trimmedOrNull(value: string): string | null {
 
 /** Builds the `CreateOrderRequest` body from validated wizard values. */
 export function toCreateOrderRequest(
-  values: RegistrationValues
+  values: RegistrationValues,
+  promoCode?: string | null
 ): Schemas["CreateOrderRequest"] {
+  const normalizedPromo = promoCode?.trim() ? promoCode.trim() : undefined
+
   return {
+    promoCode: normalizedPromo,
     participants: values.participants.map((participant) => ({
       raceId: participant.raceId,
       categoryId: participant.categoryId || null,

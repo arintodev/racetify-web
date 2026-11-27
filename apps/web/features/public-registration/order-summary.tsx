@@ -2,6 +2,7 @@
 
 import { Loader2 } from "lucide-react"
 
+import type { Schemas } from "@workspace/api-client"
 import { Button } from "@workspace/ui/components/button"
 import {
   Sheet,
@@ -11,6 +12,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@workspace/ui/components/sheet"
+import { Skeleton } from "@workspace/ui/components/skeleton"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { formatCurrency } from "@/lib/format"
@@ -60,13 +62,103 @@ export function OrderSummaryLines({
   )
 }
 
-export function OrderTotal({ total }: { total: number }) {
+export function OrderTotal({
+  total,
+  isEstimate = false,
+  note,
+}: {
+  total: number
+  isEstimate?: boolean
+  note?: string
+}) {
   return (
-    <div className="flex items-center justify-between gap-3 border-t pt-3 text-sm">
-      <span className="text-muted-foreground">Order total</span>
-      <span className="text-base font-semibold tabular-nums">
-        {formatCurrency(total)}
-      </span>
+    <div className="flex flex-col gap-1 border-t pt-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-muted-foreground">
+          {isEstimate ? "Estimated total" : "Order total"}
+        </span>
+        <span className="text-base font-semibold tabular-nums">
+          {formatCurrency(total)}
+        </span>
+      </div>
+      {isEstimate && note ? (
+        <p className="text-xs text-muted-foreground">{note}</p>
+      ) : null}
+    </div>
+  )
+}
+
+/** Placeholder while the server prices the current selection. */
+export function QuotePending({
+  label = "Updating price…",
+}: {
+  label?: string
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex flex-col gap-2 border-t pt-3 text-sm"
+    >
+      <div className="flex items-center justify-between gap-3 text-muted-foreground">
+        <span>{label}</span>
+        <Loader2 className="size-4 animate-spin" />
+      </div>
+      <Skeleton className="h-4 w-full" />
+      <Skeleton className="h-4 w-2/3" />
+    </div>
+  )
+}
+
+export function OrderQuoteBreakdown({
+  quote,
+}: {
+  quote: Schemas["OrderQuoteDto"]
+}) {
+  const discount = quote.discountAmount ?? 0
+  const platformFee = quote.platformFee ?? 0
+  const savings = quote.savings ?? 0
+  const subtotal = quote.subtotal ?? 0
+  const baseSubtotal = quote.baseSubtotal ?? subtotal + savings
+
+  return (
+    <div className="flex flex-col gap-1.5 border-t pt-3 text-sm">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-muted-foreground">Subtotal</span>
+        <span className="flex items-baseline gap-2">
+          {savings > 0 ? (
+            <span className="text-xs text-muted-foreground line-through tabular-nums">
+              {formatCurrency(baseSubtotal)}
+            </span>
+          ) : null}
+          <span className="tabular-nums">{formatCurrency(subtotal)}</span>
+        </span>
+      </div>
+      {savings > 0 ? (
+        <p className="text-xs font-medium text-emerald-600 tabular-nums">
+          You save {formatCurrency(savings)} with the current prices.
+        </p>
+      ) : null}
+      {discount > 0 ? (
+        <div className="flex items-center justify-between gap-3 text-emerald-600">
+          <span>
+            Discount{quote.promo?.code ? ` · ${quote.promo.code}` : ""}
+          </span>
+          <span className="tabular-nums">−{formatCurrency(discount)}</span>
+        </div>
+      ) : null}
+      {platformFee > 0 ? (
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-muted-foreground">Platform fee</span>
+          <span className="tabular-nums">{formatCurrency(platformFee)}</span>
+        </div>
+      ) : null}
+      <div className="flex items-center justify-between gap-3 border-t pt-2 text-base font-semibold">
+        <span>Order total</span>
+        <span className="tabular-nums">
+          {formatCurrency(quote.totalAmount ?? 0)}
+        </span>
+      </div>
     </div>
   )
 }
@@ -74,6 +166,8 @@ export function OrderTotal({ total }: { total: number }) {
 export function StickyOrderBar({
   participantCount,
   total,
+  savings = 0,
+  isPricePending = false,
   ctaLabel,
   ctaType,
   onCta,
@@ -84,6 +178,8 @@ export function StickyOrderBar({
 }: {
   participantCount: number
   total: number
+  savings?: number
+  isPricePending?: boolean
   ctaLabel: string
   ctaType: "button" | "submit"
   onCta?: () => void
@@ -110,9 +206,23 @@ export function StickyOrderBar({
               {participantCount === 1 ? "participant" : "participants"}
               {participantCount === 0 ? " · choose a race" : ""}
             </p>
-            <p className="text-lg font-semibold tabular-nums">
-              {formatCurrency(total)}
-            </p>
+            {isPricePending ? (
+              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                <Loader2 className="size-3.5 animate-spin" />
+                Updating price…
+              </p>
+            ) : (
+              <>
+                <p className="text-lg font-semibold tabular-nums">
+                  {formatCurrency(total)}
+                </p>
+                {savings > 0 ? (
+                  <p className="text-xs font-medium text-emerald-600 tabular-nums">
+                    You save {formatCurrency(savings)}
+                  </p>
+                ) : null}
+              </>
+            )}
           </div>
 
           {showViewOrder ? (
@@ -177,11 +287,13 @@ export function OrderSummarySheet({
   onOpenChange,
   lines,
   total,
+  isPricePending = false,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   lines: OrderLine[]
   total: number
+  isPricePending?: boolean
 }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -193,7 +305,7 @@ export function OrderSummarySheet({
           <SheetTitle>Your order</SheetTitle>
           <SheetDescription>
             {lines.length} {lines.length === 1 ? "participant" : "participants"}{" "}
-            · {formatCurrency(total)}
+            · {isPricePending ? "Updating price…" : formatCurrency(total)}
           </SheetDescription>
         </SheetHeader>
 
@@ -202,7 +314,11 @@ export function OrderSummarySheet({
         </div>
 
         <SheetFooter>
-          <OrderTotal total={total} />
+          {isPricePending ? (
+            <QuotePending />
+          ) : (
+            <OrderTotal total={total} />
+          )}
         </SheetFooter>
       </SheetContent>
     </Sheet>

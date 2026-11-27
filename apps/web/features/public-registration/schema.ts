@@ -7,6 +7,7 @@ import type {
   PublicRaceConfig,
   PublicRegistrationConfig,
   RegistrationCategory,
+  RegistrationPricePhase,
   RegistrationRace,
   RegistrationValues,
 } from "./types"
@@ -88,6 +89,124 @@ export function getEligibleCategories(
   )
 }
 
+export function isCategorySoldOut(category: RegistrationCategory): boolean {
+  return category.quota > 0 && category.spotsTaken >= category.quota
+}
+
+export function categoryRemaining(
+  category: RegistrationCategory
+): number | null {
+  return category.quota > 0
+    ? Math.max(category.quota - category.spotsTaken, 0)
+    : null
+}
+
+export function raceCapacityRemaining(
+  raceConfig: PublicRaceConfig
+): number | null {
+  const capacity = raceConfig.race.maxParticipants
+  return capacity > 0
+    ? Math.max(capacity - raceConfig.race.spotsTaken, 0)
+    : null
+}
+
+export function isRaceCapacityFull(raceConfig: PublicRaceConfig): boolean {
+  return raceCapacityRemaining(raceConfig) === 0
+}
+
+export function getAvailableCategories(
+  raceConfig: PublicRaceConfig
+): RegistrationCategory[] {
+  return raceConfig.categories.filter(
+    (category) => !isCategorySoldOut(category)
+  )
+}
+
+export function isRaceUnavailable(raceConfig: PublicRaceConfig): boolean {
+  return (
+    isRaceCapacityFull(raceConfig) ||
+    getAvailableCategories(raceConfig).length === 0
+  )
+}
+
+/** Cheapest selectable category price within one race, or null when none is selectable. */
+export function raceStartingPrice(
+  raceConfig: PublicRaceConfig
+): number | null {
+  const available = getAvailableCategories(raceConfig)
+  if (available.length === 0) return null
+
+  return available.reduce(
+    (lowest, category) => Math.min(lowest, category.price),
+    available[0]!.price
+  )
+}
+
+/**
+ * The truthful phase saving for one race: the positive gap between the base fee and the
+ * effective price, only when the active phase supplies the price and every selectable category
+ * costs that same price. Category overrides and full races produce no claim.
+ */
+export function racePhaseSaving(raceConfig: PublicRaceConfig): number {
+  if (isRaceUnavailable(raceConfig)) return 0
+
+  const phase = raceConfig.activePhase
+  if (!phase || phase.soldOut || phase.price !== raceConfig.fee) return 0
+
+  const available = getAvailableCategories(raceConfig)
+  if (
+    available.length === 0 ||
+    !available.every((category) => category.price === raceConfig.fee)
+  ) {
+    return 0
+  }
+
+  return Math.max(raceConfig.baseFee - raceConfig.fee, 0)
+}
+
+/** Largest phase saving across bookable races, or null when none can be claimed. */
+export function bestPhaseSaving(
+  config: PublicRegistrationConfig
+): number | null {
+  let best: number | null = null
+  for (const raceConfig of config.races) {
+    const saving = racePhaseSaving(raceConfig)
+    if (saving > 0) {
+      best = best === null ? saving : Math.max(best, saving)
+    }
+  }
+  return best
+}
+
+/**
+ * Whether the phase quota is genuinely scarce. A full or generous quota is only a counter and
+ * makes the alert noisier; a low quota is a real reason to decide now.
+ */
+export function shouldShowPhaseQuota(
+  phase: RegistrationPricePhase | null
+): boolean {
+  if (!phase || phase.soldOut || phase.quota <= 0 || phase.remaining === null) {
+    return false
+  }
+  if (phase.remaining <= 0) return false
+
+  const threshold = Math.max(5, Math.ceil(phase.quota * 0.2))
+  return phase.remaining <= threshold
+}
+
+/** Cheapest category price among races and categories that can still be selected. */
+export function getStartingPrice(
+  config: PublicRegistrationConfig
+): number | null {
+  let startingPrice: number | null = null
+  for (const raceConfig of config.races) {
+    const price = raceStartingPrice(raceConfig)
+    if (price === null) continue
+    startingPrice = startingPrice === null ? price : Math.min(startingPrice, price)
+  }
+  return startingPrice
+}
+
 export function getRaceDate(race: RegistrationRace): string {
   return race.startTime.slice(0, 10)
 }
@@ -158,7 +277,7 @@ export function isParticipantComplete(
   config: PublicRegistrationConfig
 ): boolean {
   const raceConfig = getRaceConfig(config, participant.raceId)
-  if (!raceConfig) return false
+  if (!raceConfig || isRaceUnavailable(raceConfig)) return false
   if (!participant.firstName.trim() || !participant.lastName.trim())
     return false
   if (!participant.nationality.trim()) return false
@@ -171,7 +290,11 @@ export function isParticipantComplete(
   const category = raceConfig.categories.find(
     (entry) => entry.id === participant.categoryId
   )
-  if (!category || !isCategoryEligible(participant.gender, age, category)) {
+  if (
+    !category ||
+    !isCategoryEligible(participant.gender, age, category) ||
+    isCategorySoldOut(category)
+  ) {
     return false
   }
 
@@ -208,7 +331,7 @@ export function buildOrderLines(
       name: getParticipantName(participant, index),
       raceName: raceConfig?.race.name ?? "Race",
       categoryName: category?.name ?? "Category pending",
-      fee: raceConfig?.fee ?? 0,
+      fee: category?.price ?? raceConfig?.fee ?? 0,
     }
   })
 }
@@ -260,6 +383,15 @@ export function createRegistrationSchema(config: PublicRegistrationConfig) {
         context.addIssue({
           code: "custom",
           message: "Choose a race.",
+          path: ["raceId"],
+        })
+        return
+      }
+
+      if (isRaceCapacityFull(raceConfig)) {
+        context.addIssue({
+          code: "custom",
+          message: "This race is now full. Choose another race.",
           path: ["raceId"],
         })
         return
@@ -321,6 +453,12 @@ export function createRegistrationSchema(config: PublicRegistrationConfig) {
           code: "custom",
           message:
             "This category is not available for this participant's age and gender.",
+          path: ["categoryId"],
+        })
+      } else if (isCategorySoldOut(category)) {
+        context.addIssue({
+          code: "custom",
+          message: "This category is full. Choose another category or race.",
           path: ["categoryId"],
         })
       }

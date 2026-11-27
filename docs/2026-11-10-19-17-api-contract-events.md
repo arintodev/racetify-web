@@ -194,9 +194,23 @@ type RaceDTO = {
   startTime: string
   cutOffDurationMinutes: number
   maxParticipants: number
+  /** Base fee; date-based phases may override it at checkout. */
+  fee: number
   status: "draft" | "published" | "closed"
   sortOrder: number
   categories: RaceCategoryDTO[]
+  pricingPhases: RacePricePhaseDTO[]
+}
+
+type RacePricePhaseDTO = {
+  id: string
+  raceId: string
+  name: string
+  price: number
+  startsAt: string
+  endsAt: string
+  /** Maximum registrations sold at this price; 0 = unlimited. */
+  quota: number
 }
 
 type RaceCategoryDTO = {
@@ -208,8 +222,15 @@ type RaceCategoryDTO = {
   minAge: number
   maxAge: number
   quota: number
+  /** Absolute category price; null inherits the resolved race price. */
+  feeOverride: number | null
   sortOrder: number
 }
+
+Pricing phases are managed under
+`/v1/events/{eventId}/races/{raceId}/pricing-phases` (`GET`/`POST`, `PATCH`/`DELETE` by id,
+permission `event:races:manage`). Phases must not overlap. Category create and
+update requests accept `feeOverride` (update also accepts `clearFeeOverride: true`).
 
 type EventTeamRowDTO = {
   id: string

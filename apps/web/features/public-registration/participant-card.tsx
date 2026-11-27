@@ -51,6 +51,7 @@ import {
   getRaceDate,
   getParticipantName,
   isCategoryEligible,
+  isCategorySoldOut,
   isParticipantComplete,
   isParticipantFilled,
   todayDateString,
@@ -111,7 +112,10 @@ export function ParticipantCard({
     age,
     raceConfig?.categories ?? []
   )
-  const suggestedCategory = eligibleCategories[0]
+  const availableEligibleCategories = eligibleCategories.filter(
+    (category) => !isCategorySoldOut(category)
+  )
+  const suggestedCategory = availableEligibleCategories[0]
   const selectedCategory =
     participant && raceConfig
       ? getCategory(config, participant.raceId, participant.categoryId)
@@ -216,7 +220,7 @@ export function ParticipantCard({
             {complete ? "Complete" : "Needs info"}
           </Badge>
           <span className="text-sm font-medium tabular-nums">
-            {formatCurrency(raceConfig?.fee ?? 0)}
+            {formatCurrency(selectedCategory?.price ?? raceConfig?.fee ?? 0)}
           </span>
         </span>
 
@@ -513,7 +517,7 @@ export function ParticipantCard({
                     <Select
                       items={raceConfig.categories.map((category) => ({
                         value: category.id,
-                        label: category.name,
+                        label: `${category.name} · ${formatCurrency(category.price)}`,
                       }))}
                       value={field.value === "" ? null : field.value}
                       onValueChange={(value) => {
@@ -533,11 +537,14 @@ export function ParticipantCard({
                         }
                       >
                         <SelectValue placeholder="Choose a category">
-                          {(value) =>
-                            raceConfig.categories.find(
-                              (category) => category.id === value
-                            )?.name ?? "Choose a category"
-                          }
+                          {(value) => {
+                            const category = raceConfig.categories.find(
+                              (entry) => entry.id === value
+                            )
+                            return category
+                              ? `${category.name} · ${formatCurrency(category.price)}`
+                              : "Choose a category"
+                          }}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -551,16 +558,22 @@ export function ParticipantCard({
                                   category
                                 )
                               : false
+                          const soldOut = isCategorySoldOut(category)
 
                           return (
                             <SelectItem
                               key={category.id}
                               value={category.id}
-                              disabled={!eligible}
+                              disabled={!eligible || soldOut}
                             >
                               {category.name} ({category.minAge}–
-                              {category.maxAge})
-                              {eligible ? "" : " — not eligible"}
+                              {category.maxAge}) ·{" "}
+                              {formatCurrency(category.price)}
+                              {soldOut
+                                ? " — Full"
+                                : eligible
+                                  ? ""
+                                  : " — not eligible"}
                             </SelectItem>
                           )
                         })}
@@ -572,6 +585,44 @@ export function ParticipantCard({
                         ? formatCategoryRule(selectedCategory)
                         : "Set from gender and age."}
                     </FieldDescription>
+
+                    {eligibleCategories.length > 0 &&
+                    availableEligibleCategories.length === 0 ? (
+                      <FieldDescription className="text-destructive">
+                        All categories for this age and gender are full.
+                      </FieldDescription>
+                    ) : null}
+
+                    {selectedCategory &&
+                    selectedIsEligible &&
+                    isCategorySoldOut(selectedCategory) ? (
+                      <div
+                        role="status"
+                        aria-live="polite"
+                        className="flex flex-wrap items-center gap-2 text-sm text-destructive"
+                      >
+                        <span>This category is full.</span>
+                        {suggestedCategory ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setValue(
+                                `participants.${index}.categoryId`,
+                                suggestedCategory.id,
+                                {
+                                  shouldValidate: true,
+                                  shouldTouch: true,
+                                }
+                              )
+                            }}
+                          >
+                            Use {suggestedCategory.name}
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
 
                     {selectedCategory && !selectedIsEligible ? (
                       <div

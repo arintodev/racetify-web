@@ -1159,6 +1159,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events/{eventId}/generated-documents/{documentJobId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_job_print"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{eventId}/generator-templates": {
         parameters: {
             query?: never;
@@ -1169,6 +1185,22 @@ export interface paths {
         get: operations["list_templates"];
         put?: never;
         post: operations["create_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/generator-templates/summaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_template_summaries"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1191,6 +1223,54 @@ export interface paths {
         patch: operations["update_template"];
         trace?: never;
     };
+    "/v1/events/{eventId}/generator-templates/{templateId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_template_asset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/generator-templates/{templateId}/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_template_asset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/generator-templates/{templateId}/assets/{assetId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_template_asset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/events/{eventId}/generator-templates/{templateId}/preview": {
         parameters: {
             query?: never;
@@ -1201,6 +1281,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["preview_template"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/generator-templates/{templateId}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_template_thumbnail"];
+        delete: operations["delete_template_thumbnail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/generator-templates/{templateId}/thumbnail/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["complete_template_thumbnail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1543,6 +1655,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/events/{eventId}/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_promo_codes"];
+        put?: never;
+        post: operations["create_promo_code"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/promo-codes/{promoCodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_promo_code"];
+        put?: never;
+        post?: never;
+        delete: operations["deactivate_promo_code"];
+        options?: never;
+        head?: never;
+        patch: operations["update_promo_code"];
+        trace?: never;
+    };
     "/v1/events/{eventId}/races": {
         parameters: {
             query?: never;
@@ -1639,6 +1783,38 @@ export interface paths {
         patch: operations["update_category"];
         trace?: never;
     };
+    "/v1/events/{eventId}/races/{raceId}/pricing-phases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_pricing_phases"];
+        put?: never;
+        post: operations["create_pricing_phase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/races/{raceId}/pricing-phases/{phaseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_pricing_phase"];
+        options?: never;
+        head?: never;
+        patch: operations["update_pricing_phase"];
+        trace?: never;
+    };
     "/v1/events/{eventId}/registration-config": {
         parameters: {
             query?: never;
@@ -1697,6 +1873,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancel_registration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{eventId}/registrations/{registrationId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm_registration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2631,6 +2823,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/public/events/{eventSlug}/order-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["order_quote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/public/events/{eventSlug}/orders": {
         parameters: {
             query?: never;
@@ -3110,6 +3318,11 @@ export interface components {
         };
         CreateCategoryRequest: {
             code: string;
+            /**
+             * Format: int64
+             * @description Absolute price for this category; omit to inherit the race price.
+             */
+            feeOverride?: number | null;
             gender: string;
             /** Format: int32 */
             maxAge: number;
@@ -3127,6 +3340,7 @@ export interface components {
             name: string;
         };
         CreateDocumentJobRequest: {
+            print?: components["schemas"]["PrintOptionsDto"] | null;
             recipientFilter: components["schemas"]["RecipientFilterDto"];
             /** Format: uuid */
             templateId: string;
@@ -3195,6 +3409,7 @@ export interface components {
             consents: components["schemas"]["CreateOrderConsentsRequest"];
             contact: components["schemas"]["CreateOrderContactRequest"];
             participants: components["schemas"]["CreateOrderParticipantRequest"][];
+            promoCode?: string | null;
         };
         CreateOrganizationRequest: {
             name: string;
@@ -3212,6 +3427,41 @@ export interface components {
             /** Format: uuid */
             raceId?: string | null;
             status?: string | null;
+        };
+        CreatePromoCodeRequest: {
+            active?: boolean;
+            /** Format: int64 */
+            amountOff?: number | null;
+            categoryIds?: string[];
+            code: string;
+            description?: string | null;
+            discountType: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: int64 */
+            maxDiscount?: number | null;
+            /** Format: int32 */
+            maxRedemptions?: number | null;
+            /** Format: int32 */
+            minItems?: number;
+            /** Format: int64 */
+            minSubtotal?: number;
+            /** Format: int32 */
+            percentOff?: number | null;
+            raceIds?: string[];
+            /** Format: date-time */
+            startsAt?: string | null;
+        };
+        CreateRacePricePhaseRequest: {
+            /** Format: date-time */
+            endsAt: string;
+            name: string;
+            /** Format: int64 */
+            price: number;
+            /** Format: int32 */
+            quota?: number;
+            /** Format: date-time */
+            startsAt: string;
         };
         CreateRaceRequest: {
             /** Format: int32 */
@@ -3248,6 +3498,24 @@ export interface components {
             /** Format: uuid */
             roleId: string;
         };
+        CreateTemplateAssetRequest: {
+            /** Format: uuid */
+            assetId: string;
+            fileName: string;
+            fontFamily?: string | null;
+            fontFormat?: string | null;
+            fontStyle?: string | null;
+            /** Format: int32 */
+            fontWeight?: number | null;
+            /** Format: int32 */
+            heightPx?: number | null;
+            kind: string;
+            mimeType: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: int32 */
+            widthPx?: number | null;
+        };
         CreateTemplateRequest: {
             content: string;
             format: string;
@@ -3259,6 +3527,12 @@ export interface components {
             unit?: string | null;
             /** Format: double */
             width: number;
+        };
+        CreateTemplateThumbnailRequest: {
+            fileName: string;
+            mimeType: string;
+            /** Format: int64 */
+            size: number;
         };
         CreateUploadRequest: {
             /** Format: uuid */
@@ -3309,6 +3583,16 @@ export interface components {
             expiresAt?: string | null;
             /** Format: int32 */
             fileCount: number;
+        };
+        DocumentPrintDto: {
+            downloadUrl: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            /** Format: int32 */
+            pageCount: number;
+            paper: string;
+            /** Format: int32 */
+            perSheet: number;
         };
         EventAssetUploadRequest: {
             fileName: string;
@@ -3676,9 +3960,13 @@ export interface components {
             type: string;
         };
         GeneratorTemplateDto: {
+            /** @description Studio templates only: asset references and signed download URLs. */
+            assets?: components["schemas"]["TemplateAssetDto"][] | null;
             content: string;
             /** Format: date-time */
             createdAt: string;
+            /** Format: int32 */
+            dpi: number;
             /** Format: uuid */
             eventId: string;
             format: string;
@@ -3687,8 +3975,45 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+            /** Format: int32 */
+            objectCount: number;
             outputMimeType: string;
             scope: string;
+            /** Format: date-time */
+            thumbnailExpiresAt?: string | null;
+            /** Format: date-time */
+            thumbnailUpdatedAt?: string | null;
+            thumbnailUrl?: string | null;
+            unit: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: int32 */
+            version: number;
+            /** Format: double */
+            width: number;
+        };
+        GeneratorTemplateSummaryDto: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            dpi: number;
+            /** Format: uuid */
+            eventId: string;
+            format: string;
+            /** Format: double */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            objectCount: number;
+            outputMimeType: string;
+            scope: string;
+            /** Format: date-time */
+            thumbnailExpiresAt?: string | null;
+            /** Format: date-time */
+            thumbnailUpdatedAt?: string | null;
+            thumbnailUrl?: string | null;
             unit: string;
             /** Format: date-time */
             updatedAt: string;
@@ -3825,6 +4150,12 @@ export interface components {
             expiresAt?: string | null;
             /** Format: int32 */
             fileCount: number;
+            printAvailable?: boolean;
+            /** Format: int32 */
+            printPageCount?: number;
+            printPaper?: string;
+            /** Format: int32 */
+            printPerSheet?: number;
         };
         JobProgressDto: {
             /** Format: int32 */
@@ -3919,6 +4250,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             currency: string;
+            /** Format: int64 */
+            discountAmount?: number;
             /** Format: date-time */
             expiresAt?: string | null;
             /** Format: uuid */
@@ -3926,7 +4259,12 @@ export interface components {
             orderNumber: string;
             /** Format: date-time */
             paidAt?: string | null;
+            /** Format: int64 */
+            platformFee?: number;
+            promoCode?: string | null;
             status: string;
+            /** Format: int64 */
+            subtotal?: number;
             /** Format: int64 */
             totalAmount: number;
         };
@@ -3958,6 +4296,59 @@ export interface components {
             paymentMethod: string;
             provider: string;
             status: string;
+        };
+        OrderQuoteDto: {
+            /**
+             * Format: int64
+             * @description `subtotal + savings`, the subtotal before phase savings.
+             */
+            baseSubtotal: number;
+            currency: string;
+            /** Format: int64 */
+            discountAmount: number;
+            lines: components["schemas"]["OrderQuoteLineDto"][];
+            /** Format: int64 */
+            platformFee: number;
+            promo?: components["schemas"]["OrderQuotePromoDto"] | null;
+            /**
+             * Format: int64
+             * @description Positive difference between the race base fee and the resolved phase price for lines
+             *     priced by a phase. Category-override lines contribute zero. Already included in
+             *     `subtotal`; never subtract it from `total_amount` again.
+             */
+            savings: number;
+            /**
+             * Format: int64
+             * @description Sum of the prices actually quoted for each line.
+             */
+            subtotal: number;
+            /** Format: int64 */
+            totalAmount: number;
+        };
+        OrderQuoteItemRequest: {
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            raceId: string;
+        };
+        OrderQuoteLineDto: {
+            /** Format: uuid */
+            categoryId?: string | null;
+            /** Format: uuid */
+            raceId: string;
+            /** Format: int64 */
+            unitPrice: number;
+        };
+        OrderQuotePromoDto: {
+            code: string;
+            /** Format: int64 */
+            discountAmount: number;
+            message?: string | null;
+            valid: boolean;
+        };
+        OrderQuoteRequest: {
+            items: components["schemas"]["OrderQuoteItemRequest"][];
+            promoCode?: string | null;
         };
         OrderRowDto: {
             buyer?: components["schemas"]["OrderBuyerDto"] | null;
@@ -4193,6 +4584,49 @@ export interface components {
             /** Format: int64 */
             users: number;
         };
+        PrintOptionsDto: {
+            /** @description "a3" (default) or "a4". */
+            paper?: string | null;
+            /**
+             * Format: int32
+             * @description 1, 2, 4, 6, or 8; defaults to 4 for A3 and 2 for A4.
+             */
+            perSheet?: number | null;
+        };
+        PromoCodeDto: {
+            active: boolean;
+            /** Format: int64 */
+            amountOff?: number | null;
+            categoryIds: string[];
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            description?: string | null;
+            discountType: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: uuid */
+            eventId: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: int64 */
+            maxDiscount?: number | null;
+            /** Format: int32 */
+            maxRedemptions?: number | null;
+            /** Format: int32 */
+            minItems: number;
+            /** Format: int64 */
+            minSubtotal: number;
+            /** Format: int32 */
+            percentOff?: number | null;
+            raceIds: string[];
+            /** Format: int64 */
+            redemptionCount: number;
+            /** Format: date-time */
+            startsAt?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         PublicCategoryDto: {
             code: string;
             gender: string;
@@ -4203,6 +4637,11 @@ export interface components {
             /** Format: int32 */
             minAge: number;
             name: string;
+            /**
+             * Format: int64
+             * @description Resolved price for this category (override or effective race price).
+             */
+            price: number;
             /** Format: int32 */
             quota: number;
             /** Format: int64 */
@@ -4295,12 +4734,19 @@ export interface components {
         };
         PublicOrderDto: {
             currency: string;
+            /** Format: int64 */
+            discountAmount?: number;
             event: components["schemas"]["PublicOrderEventDto"];
             /** Format: date-time */
             expiresAt?: string | null;
             lines: components["schemas"]["PublicOrderLineDto"][];
             orderNumber: string;
+            /** Format: int64 */
+            platformFee?: number;
+            promoCode?: string | null;
             status: string;
+            /** Format: int64 */
+            subtotal?: number;
             /** Format: int64 */
             totalAmount: number;
         };
@@ -4333,13 +4779,22 @@ export interface components {
             status: string;
         };
         PublicRaceDto: {
+            activePhase?: components["schemas"]["PublicRacePricePhaseDto"] | null;
+            /**
+             * Format: int64
+             * @description Configured base price.
+             */
+            baseFee: number;
             categories: components["schemas"]["PublicCategoryDto"][];
             description?: string | null;
             /** Format: double */
             distanceKm: number;
             /** Format: int32 */
             elevationGain: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Effective price right now (active phase or base).
+             */
             fee: number;
             /** Format: uuid */
             id: string;
@@ -4351,6 +4806,13 @@ export interface components {
             spotsTaken: number;
             /** Format: date-time */
             startTime: string;
+        };
+        PublicRacePricePhaseDto: {
+            /** Format: date-time */
+            endsAt: string;
+            name: string;
+            /** Format: int64 */
+            price: number;
         };
         PublicRaceResultDto: {
             bib?: string | null;
@@ -4388,8 +4850,21 @@ export interface components {
             /** Format: int32 */
             minAge: number;
             name: string;
-            /** Format: int32 */
+            /**
+             * Format: int64
+             * @description Resolved price for this category (override or effective race price).
+             */
+            price: number;
+            /**
+             * Format: int32
+             * @description Maximum registrations in this category; `0` means unlimited.
+             */
             quota: number;
+            /**
+             * Format: int64
+             * @description Pending and confirmed registrations currently in this category.
+             */
+            spotsTaken: number;
         };
         PublicRegistrationConfigDto: {
             emergencyContactRequired: boolean;
@@ -4416,18 +4891,63 @@ export interface components {
             startDate: string;
             timezone: string;
         };
+        /**
+         * @description A date-based price window shown on the public registration page.
+         *
+         *     `remaining` is `None` when the window has no quota. `sold_out` is true when its quota is
+         *     exhausted; in that case the race's `fee` is the fallback price, while `price` remains the
+         *     window's own (sold-out) price.
+         */
+        PublicRegistrationPhaseDto: {
+            /** Format: date-time */
+            endsAt: string;
+            name: string;
+            /** Format: int64 */
+            price: number;
+            /**
+             * Format: int32
+             * @description Maximum registrations sold at this price; `0` means unlimited.
+             */
+            quota: number;
+            /**
+             * Format: int64
+             * @description Entries still available at this price; `None` when unlimited.
+             */
+            remaining?: number | null;
+            soldOut: boolean;
+            /** Format: date-time */
+            startsAt: string;
+        };
         PublicRegistrationRaceDto: {
-            /** Format: int32 */
+            activePhase?: components["schemas"]["PublicRegistrationPhaseDto"] | null;
+            /**
+             * Format: int64
+             * @description The organizer's configured regular price.
+             */
+            baseFee: number;
+            /**
+             * Format: int32
+             * @description Maximum registrations in this race; `0` means unlimited.
+             */
             capacity: number;
             categories: components["schemas"]["PublicRegistrationCategoryDto"][];
             /** Format: double */
             distanceKm: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Effective price right now, after excluding sold-out phases.
+             */
             fee: number;
             /** Format: uuid */
             id: string;
             name: string;
+            nextPhase?: components["schemas"]["PublicRegistrationPhaseDto"] | null;
             slug: string;
+            /**
+             * Format: int64
+             * @description Pending and confirmed registrations currently in this race.
+             */
+            spotsTaken: number;
             /** Format: date-time */
             startTime: string;
         };
@@ -4445,6 +4965,11 @@ export interface components {
         };
         RaceCategoryDto: {
             code: string;
+            /**
+             * Format: int64
+             * @description Absolute price for this category; null inherits the resolved race price.
+             */
+            feeOverride?: number | null;
             gender: string;
             /** Format: uuid */
             id: string;
@@ -4471,19 +4996,41 @@ export interface components {
             elevationGain: number;
             /** Format: uuid */
             eventId: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Base fee. Date-based phases may override it at checkout.
+             */
             fee: number;
             /** Format: uuid */
             id: string;
             /** Format: int32 */
             maxParticipants: number;
             name: string;
+            pricingPhases: components["schemas"]["RacePricePhaseDto"][];
             slug: string;
             /** Format: int32 */
             sortOrder: number;
             /** Format: date-time */
             startTime: string;
             status: string;
+        };
+        RacePricePhaseDto: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int64 */
+            price: number;
+            /**
+             * Format: int32
+             * @description Maximum registrations sold at this price; `0` means unlimited.
+             */
+            quota: number;
+            /** Format: uuid */
+            raceId: string;
+            /** Format: date-time */
+            startsAt: string;
         };
         RaceProgressInfoDto: {
             /** Format: int64 */
@@ -4746,6 +5293,38 @@ export interface components {
             name: string;
             status: string;
         };
+        TemplateAssetDto: {
+            downloadUrl: string;
+            /** Format: date-time */
+            expiresAt?: string | null;
+            fileName: string;
+            fontFamily?: string | null;
+            fontFormat?: string | null;
+            fontStyle?: string | null;
+            /** Format: int32 */
+            fontWeight?: number | null;
+            /** Format: int32 */
+            heightPx?: number | null;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            mimeType: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: int32 */
+            widthPx?: number | null;
+        };
+        TemplateAssetUploadDto: {
+            /** Format: uuid */
+            assetId: string;
+            /** Format: date-time */
+            expiresAt: string;
+            headers: {
+                [key: string]: string;
+            };
+            method: string;
+            uploadUrl: string;
+        };
         TemplatePreviewDto: {
             /** Format: double */
             height: number;
@@ -4763,6 +5342,20 @@ export interface components {
             participantId?: string | null;
             /** Format: uuid */
             registrationId?: string | null;
+        };
+        TemplateThumbnailDto: {
+            /** Format: date-time */
+            expiresAt?: string | null;
+            thumbnailUrl: string;
+        };
+        TemplateThumbnailUploadDto: {
+            /** Format: date-time */
+            expiresAt: string;
+            headers: {
+                [key: string]: string;
+            };
+            method: string;
+            uploadUrl: string;
         };
         TenantEventDto: {
             /** Format: uuid */
@@ -4805,7 +5398,11 @@ export interface components {
             token_type: string;
         };
         UpdateCategoryRequest: {
+            /** @description Explicitly remove an existing override. */
+            clearFeeOverride?: boolean | null;
             code?: string | null;
+            /** Format: int64 */
+            feeOverride?: number | null;
             gender?: string | null;
             /** Format: int32 */
             maxAge?: number | null;
@@ -4898,6 +5495,41 @@ export interface components {
             /** @description Legacy full name. Updates both name parts when `firstName` and `lastName` are absent. */
             name?: string | null;
             phone?: string | null;
+        };
+        UpdatePromoCodeRequest: {
+            active?: boolean;
+            /** Format: int64 */
+            amountOff?: number | null;
+            categoryIds?: string[];
+            code: string;
+            description?: string | null;
+            discountType: string;
+            /** Format: date-time */
+            endsAt?: string | null;
+            /** Format: int64 */
+            maxDiscount?: number | null;
+            /** Format: int32 */
+            maxRedemptions?: number | null;
+            /** Format: int32 */
+            minItems?: number;
+            /** Format: int64 */
+            minSubtotal?: number;
+            /** Format: int32 */
+            percentOff?: number | null;
+            raceIds?: string[];
+            /** Format: date-time */
+            startsAt?: string | null;
+        };
+        UpdateRacePricePhaseRequest: {
+            /** Format: date-time */
+            endsAt?: string | null;
+            name?: string | null;
+            /** Format: int64 */
+            price?: number | null;
+            /** Format: int32 */
+            quota?: number | null;
+            /** Format: date-time */
+            startsAt?: string | null;
         };
         UpdateRaceRequest: {
             /** Format: int32 */
@@ -7536,7 +8168,53 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentDownloadDto"];
                 };
             };
+            /** @description The job has no file archive */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Job is not completed */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    download_job_print: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Generation job ID */
+                documentJobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Signed print PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentPrintDto"];
+                };
+            };
+            /** @description The job has no print document */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The batch is not complete */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7547,7 +8225,12 @@ export interface operations {
     };
     list_templates: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description bib or certificate */
+                scope?: string;
+                /** @description Comma-separated svg, json, studio */
+                format?: string;
+            };
             header?: never;
             path: {
                 /** @description Event ID */
@@ -7562,7 +8245,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["GeneratorTemplateDto"][];
+                };
             };
         };
     };
@@ -7597,6 +8282,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_template_summaries: {
+        parameters: {
+            query?: {
+                /** @description bib or certificate */
+                scope?: string;
+                /** @description Comma-separated svg, json, studio */
+                format?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template summaries without content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneratorTemplateSummaryDto"][];
+                };
             };
         };
     };
@@ -7684,6 +8397,94 @@ export interface operations {
             };
         };
     };
+    create_template_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTemplateAssetRequest"];
+            };
+        };
+        responses: {
+            /** @description Presigned asset upload */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAssetUploadDto"];
+                };
+            };
+            /** @description Invalid asset request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_template_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+                /** @description Asset ID */
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    complete_template_asset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+                /** @description Asset ID */
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Completed asset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateAssetDto"];
+                };
+            };
+        };
+    };
     preview_template: {
         parameters: {
             query?: never;
@@ -7709,6 +8510,90 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplatePreviewDto"];
+                };
+            };
+        };
+    };
+    create_template_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTemplateThumbnailRequest"];
+            };
+        };
+        responses: {
+            /** @description Presigned thumbnail upload */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateThumbnailUploadDto"];
+                };
+            };
+            /** @description Invalid thumbnail request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_template_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Thumbnail deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    complete_template_thumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Template ID */
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored thumbnail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateThumbnailDto"];
                 };
             };
         };
@@ -8351,6 +9236,138 @@ export interface operations {
             };
         };
     };
+    list_promo_codes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Promo codes for the event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_promo_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePromoCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Created promo code */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCodeDto"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_promo_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Promo code ID */
+                promoCodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Promo code detail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCodeDto"];
+                };
+            };
+        };
+    };
+    deactivate_promo_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Promo code ID */
+                promoCodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Promo code deactivated */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_promo_code: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Promo code ID */
+                promoCodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePromoCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated promo code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PromoCodeDto"];
+                };
+            };
+        };
+    };
     list_races: {
         parameters: {
             query?: never;
@@ -8632,6 +9649,121 @@ export interface operations {
             };
         };
     };
+    list_pricing_phases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Race ID */
+                raceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Race pricing phases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_pricing_phase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Race ID */
+                raceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRacePricePhaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Created phase; returns the updated race */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceDto"];
+                };
+            };
+            /** @description Validation failed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_pricing_phase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Race ID */
+                raceId: string;
+                /** @description Pricing phase ID */
+                phaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pricing phase deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_pricing_phase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Race ID */
+                raceId: string;
+                /** @description Pricing phase ID */
+                phaseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateRacePricePhaseRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated phase; returns the updated race */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceDto"];
+                };
+            };
+        };
+    };
     get_registration_config: {
         parameters: {
             query?: never;
@@ -8781,6 +9913,38 @@ export interface operations {
                 };
             };
             /** @description Confirmed registrations require a refund */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    confirm_registration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event ID */
+                eventId: string;
+                /** @description Registration ID */
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Confirmed registration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationDto"];
+                };
+            };
+            /** @description Cancelled or refunded registrations cannot be confirmed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11033,6 +12197,40 @@ export interface operations {
             };
         };
     };
+    order_quote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Event slug */
+                eventSlug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Priced order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderQuoteDto"];
+                };
+            };
+            /** @description Invalid race selection or registration closed */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     create_order: {
         parameters: {
             query?: never;
@@ -11234,14 +12432,36 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
+        /** @description Raw provider callback payload */
         requestBody: {
             content: {
-                "application/json": unknown;
+                "application/json": string;
             };
         };
         responses: {
             /** @description Notification accepted */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid payment payload */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid notification signature */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Payment provider is unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

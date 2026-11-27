@@ -1,6 +1,6 @@
 "use client"
 
-import { Controller, useFormContext, useWatch } from "react-hook-form"
+import { Controller, useFormContext } from "react-hook-form"
 
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -21,12 +21,17 @@ import {
 } from "@workspace/ui/components/field"
 import { Input } from "@workspace/ui/components/input"
 
-import type { PublicRegistrationConfig } from "./types"
+import { formatCurrency } from "@/lib/format"
 
 import { CONSENT_STATEMENTS } from "./constants"
-import { OrderSummaryLines, OrderTotal } from "./order-summary"
-import { buildOrderLines } from "./schema"
-import type { RegistrationValues, ParticipantValues } from "./types"
+import {
+  OrderQuoteBreakdown,
+  OrderSummaryLines,
+  OrderTotal,
+  QuotePending,
+} from "./order-summary"
+import type { OrderQuoteState } from "./use-order-quote"
+import type { OrderLine, RegistrationValues } from "./types"
 
 function ConsentField({
   name,
@@ -73,11 +78,23 @@ function ConsentField({
 }
 
 export function CheckoutStep({
-  config,
+  quote,
+  lines,
+  promoCode,
+  appliedPromo,
+  onPromoCodeChange,
+  onApplyPromo,
+  onClearPromo,
   onEditParticipant,
   onContinue,
 }: {
-  config: PublicRegistrationConfig
+  quote: OrderQuoteState
+  lines: OrderLine[]
+  promoCode: string
+  appliedPromo: string | null
+  onPromoCodeChange: (value: string) => void
+  onApplyPromo: () => void
+  onClearPromo: () => void
   onEditParticipant: (index: number) => void
   onContinue: () => void
 }) {
@@ -87,13 +104,11 @@ export function CheckoutStep({
     formState: { errors },
   } = useFormContext<RegistrationValues>()
 
-  const participants = useWatch({
-    control,
-    name: "participants",
-  }) as ParticipantValues[] | undefined
-
-  const lines = buildOrderLines(participants ?? [], config)
   const total = lines.reduce((sum, line) => sum + line.fee, 0)
+  const promoInvalid = Boolean(quote.data?.promo && !quote.data.promo.valid)
+  const appliedDiscount = quote.data?.promo?.valid
+    ? (quote.data.promo.discountAmount ?? 0)
+    : 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -106,7 +121,78 @@ export function CheckoutStep({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <OrderSummaryLines lines={lines} onEdit={onEditParticipant} />
-          <OrderTotal total={total} />
+          {quote.isLoading ? (
+            <QuotePending />
+          ) : quote.data ? (
+            <OrderQuoteBreakdown quote={quote.data} />
+          ) : (
+            <OrderTotal
+              total={total}
+              isEstimate
+              note="The final total, including fees and any discount, is confirmed when you create the order."
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>Promo code</CardTitle>
+          <CardDescription>
+            Apply a code before paying. One code per order.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          <div className="flex gap-2">
+            <Input
+              value={promoCode}
+              onChange={(event) =>
+                onPromoCodeChange(event.target.value.toUpperCase())
+              }
+              placeholder="EARLY10"
+              maxLength={64}
+              className="h-11 sm:h-8"
+              aria-label="Promo code"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 sm:h-8"
+              onClick={onApplyPromo}
+              disabled={!promoCode.trim()}
+            >
+              Apply
+            </Button>
+            {appliedPromo ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-11 sm:h-8"
+                onClick={onClearPromo}
+              >
+                Clear
+              </Button>
+            ) : null}
+          </div>
+          {quote.isLoading && appliedPromo ? (
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              Checking code…
+            </p>
+          ) : null}
+          {!quote.isLoading && promoInvalid ? (
+            <p className="text-sm text-destructive">
+              {quote.data?.promo?.message ?? "This code cannot be used."}
+            </p>
+          ) : null}
+          {!quote.isLoading && appliedPromo && appliedDiscount > 0 ? (
+            <p className="text-sm text-emerald-600">
+              Code {appliedPromo} applied — saving{" "}
+              {formatCurrency(appliedDiscount)}.
+            </p>
+          ) : null}
+          {quote.error ? (
+            <p className="text-sm text-destructive">{quote.error}</p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -209,11 +295,17 @@ export function CheckoutStep({
         </CardContent>
       </Card>
 
-      <Button type="button" className="h-11 w-full" onClick={onContinue}>
+      <Button
+        type="button"
+        className="h-11 w-full"
+        onClick={onContinue}
+        disabled={quote.isLoading || promoInvalid}
+      >
         Continue to payment
       </Button>
       <p className="text-center text-xs text-muted-foreground">
-        You'll review the payment step next.
+        You'll review the payment step next. The final total is confirmed by the
+        server when you create the order.
       </p>
     </div>
   )

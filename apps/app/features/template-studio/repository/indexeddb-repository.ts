@@ -53,7 +53,7 @@ async function list(eventId: string): Promise<DraftSummary[]> {
     return records
       .filter(isRecord)
       .map((record) =>
-        summarizeDraft(eventId, record.document, record.thumbnailDataUrl)
+        summarizeDraft(eventId, record.document, record.thumbnailUrl)
       )
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
   } catch (error) {
@@ -82,7 +82,7 @@ async function create(
     const record: DraftRecord = {
       eventId,
       document: stored,
-      thumbnailDataUrl: null,
+      thumbnailUrl: null,
     }
     await set(draftKey(eventId, stored.id), record, store)
     return toDraft(eventId, record)
@@ -97,7 +97,7 @@ async function create(
 async function save(
   eventId: string,
   document: TemplateDocument,
-  thumbnailDataUrl?: string | null
+  thumbnailUrl?: string | null
 ): Promise<TemplateDraft> {
   try {
     const stored = withUpdatedAt(document)
@@ -108,10 +108,10 @@ async function save(
     const record: DraftRecord = {
       eventId,
       document: stored,
-      thumbnailDataUrl:
-        thumbnailDataUrl === undefined
-          ? (existing?.thumbnailDataUrl ?? null)
-          : thumbnailDataUrl,
+      thumbnailUrl:
+        thumbnailUrl === undefined
+          ? (existing?.thumbnailUrl ?? null)
+          : thumbnailUrl,
     }
     await set(draftKey(eventId, stored.id), record, store)
     return toDraft(eventId, record)

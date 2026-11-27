@@ -71,6 +71,7 @@ permissions.
 | `GET` | `/v1/events/{eventId}/participants/{participantId}` | `event:participants:view` | Participant detail with registrations |
 | `PATCH` | `/v1/events/{eventId}/participants/{participantId}` | `event:participants:manage` | Update participant fields |
 | `POST` | `/v1/events/{eventId}/registrations/{registrationId}/cancel` | `event:participants:manage` | Cancel a registration |
+| `POST` | `/v1/events/{eventId}/registrations/{registrationId}/confirm` | `event:participants:manage` | Confirm a pending registration |
 | `POST` | `/v1/events/{eventId}/registrations/{registrationId}/bib` | `event:participants:manage` | Assign or clear a bib |
 | `POST` | `/v1/events/{eventId}/registrations/bib-assignments` | `event:participants:manage` | Bulk bib assignment |
 | `POST` | `/v1/events/{eventId}/participant-exports` | `event:participants:manage` | Async CSV export |
@@ -325,6 +326,9 @@ and `DOKU`.
 - Cancelling a registration sets status `cancelled` and releases the bib. It does not delete the
   participant row. If the registration is paid, cancellation must go through a refund flow →
   `409 refund_required`.
+- Confirming a pending registration sets status `confirmed` and `confirmedAt`. Confirming an
+  already-confirmed registration is idempotent (`200`). Cancelled or refunded registrations →
+  `409 registration_not_confirmable`.
 - Refunded registrations are terminal.
 - Bibs are strings, preserve leading zeros, and are unique per race (`UNIQUE(race_id, bib_number)`).
   Assigning a taken bib → `409 bib_conflict`. Clearing a bib is allowed.
@@ -362,12 +366,16 @@ Rules:
 
 - Only the fixed template is accepted. Missing required columns or unknown columns →
   `invalid_template`; the import cannot be committed.
-- There is no server-side mapping, no default race/category/status, and no column remapping.
+- There is no server-side mapping, no default race/category, and no column remapping. Imported
+  registrations are created with status `confirmed` and `confirmedAt` set; the organizer import is
+  treated as the authoritative roster. Use the registration confirm/cancel actions to change status
+  afterwards.
 - Race and category values in the CSV must match the event's races/categories (case-insensitive,
   trimmed). They cannot be supplied as API defaults.
 - Duplicate emails within the file error on later rows; duplicates already in the event are skipped
   with a warning.
-- Imported rows are visible to the participant list immediately after the job completes.
+- Imported rows are visible to the participant list immediately after the job completes and are
+  created as confirmed, so they are immediately eligible for bib and certificate generation.
 - The import never sends email or creates orders.
 - Import files and logs never expose participant PII in application logs; the temporary object is
   private and expires.
@@ -380,7 +388,11 @@ Rules:
 - An order belongs to one event and has one or more order items.
 - Status transitions: `pending → paid | expired | cancelled`; `paid → refunded`; refunded is terminal.
 - `totalAmount = subtotal - discountAmount + platformFee`; the server computes and returns the total.
-  The client never supplies prices.
+  The client never supplies prices. `discountAmount` is now set by an optional promo code
+  (`promoCode` on the public request); orders expose `subtotal`, `discountAmount`, `platformFee`,
+  and `promoCode`. See the public contract for the quote endpoint and promo rules.
+- Organizer promo codes are managed under `/v1/events/{eventId}/promo-codes` (`event:orders:view`
+  to read, `event:orders:manage` to write). DELETE deactivates a code; orders keep a code snapshot.
 - An order with a successful payment cannot be cancelled; use refund.
 - Order refunds are full refunds in v1. The request includes a reason:
   ```json
@@ -422,6 +434,7 @@ Rules:
 | 404 | `payment_not_found` | Unknown payment |
 | 409 | `bib_conflict` | Bib already assigned in the race |
 | 409 | `registration_not_cancellable` | Paid registration without refund |
+| 409 | `registration_not_confirmable` | Cancelled or refunded registration cannot be confirmed |
 | 409 | `refund_required` | Cancellation requires a refund |
 | 409 | `order_not_refundable` | Order is not paid/refundable |
 | 409 | `payment_not_refundable` | Payment is not successful |

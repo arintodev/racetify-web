@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowDown,
   ArrowUp,
+  CalendarClock,
   Flag,
   Layers,
   Loader2,
@@ -44,6 +45,7 @@ import {
 } from "@workspace/ui/components/card"
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -79,6 +81,8 @@ import {
   toDateTimeInput,
 } from "@/lib/format"
 import { raceStatuses } from "@/lib/status"
+
+import { PricingPhasesSheet } from "./pricing-phases-sheet"
 
 type Race = Schemas["RaceDto"]
 type RaceCategory = Schemas["RaceCategoryDto"]
@@ -124,6 +128,14 @@ const categorySchema = z
     minAge: z.coerce.number().int().min(0),
     maxAge: z.coerce.number().int().min(0),
     quota: z.coerce.number().int().min(1, "Quota must be at least 1."),
+    feeOverride: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (value) => !value || /^\d+$/.test(value),
+        "Use a whole rupiah amount."
+      ),
   })
   .refine((values) => values.maxAge >= values.minAge, {
     message: "Maximum age must be on or after the minimum.",
@@ -297,13 +309,16 @@ function RaceSheet({
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={Boolean(errors.fee)}>
-                <FieldLabel htmlFor="race-fee">Fee (IDR)</FieldLabel>
+                <FieldLabel htmlFor="race-fee">Base fee (IDR)</FieldLabel>
                 <Input
                   id="race-fee"
                   type="number"
                   aria-invalid={Boolean(errors.fee)}
                   {...form.register("fee")}
                 />
+                <FieldDescription>
+                  Used outside any pricing phase.
+                </FieldDescription>
                 <FieldError errors={[errors.fee]} />
               </Field>
               <Field data-invalid={Boolean(errors.maxParticipants)}>
@@ -413,6 +428,7 @@ function CategoriesSheet({
       minAge: 18,
       maxAge: 99,
       quota: 500,
+      feeOverride: "",
     },
   })
   const gender = form.watch("gender")
@@ -428,6 +444,7 @@ function CategoriesSheet({
         minAge: 18,
         maxAge: 99,
         quota: 500,
+        feeOverride: "",
       })
     }
   }, [form, open])
@@ -439,7 +456,12 @@ function CategoriesSheet({
         `/v1/events/${eventId}/races/${race.id}/categories`,
         {
           method: "POST",
-          body: values satisfies Schemas["CreateCategoryRequest"],
+          body: {
+            ...values,
+            feeOverride: values.feeOverride?.trim()
+              ? Number(values.feeOverride)
+              : null,
+          } satisfies Schemas["CreateCategoryRequest"],
         }
       )
       toast.success("Category added")
@@ -495,6 +517,9 @@ function CategoriesSheet({
                   <p className="text-xs text-muted-foreground">
                     {category.code} · {category.gender} · {category.minAge}–
                     {category.maxAge} · quota {category.quota}
+                    {category.feeOverride != null
+                      ? ` · price ${formatCurrency(category.feeOverride)}`
+                      : ""}
                   </p>
                 </div>
                 <Button
@@ -606,6 +631,23 @@ function CategoriesSheet({
                 <FieldError errors={[errors.maxAge]} />
               </Field>
             </div>
+            <Field data-invalid={Boolean(errors.feeOverride)}>
+              <FieldLabel htmlFor="category-fee">
+                Price override (IDR)
+              </FieldLabel>
+              <Input
+                id="category-fee"
+                type="number"
+                min={0}
+                placeholder="Inherit race price"
+                aria-invalid={Boolean(errors.feeOverride)}
+                {...form.register("feeOverride")}
+              />
+              <FieldDescription>
+                Leave empty to use the race price, including its date phases.
+              </FieldDescription>
+              <FieldError errors={[errors.feeOverride]} />
+            </Field>
             <Button type="submit" disabled={form.formState.isSubmitting}>
               {form.formState.isSubmitting ? (
                 <Loader2 className="animate-spin" />
@@ -630,6 +672,7 @@ export default function EventRacesPage() {
   const [categoriesRaceId, setCategoriesRaceId] = React.useState<string | null>(
     null
   )
+  const [phasesRaceId, setPhasesRaceId] = React.useState<string | null>(null)
   const [deleteRaceId, setDeleteRaceId] = React.useState<string | null>(null)
 
   const races = useQuery({
@@ -640,6 +683,7 @@ export default function EventRacesPage() {
 
   const rows = races.data ?? []
   const categoriesRace = rows.find((race) => race.id === categoriesRaceId)
+  const phasesRace = rows.find((race) => race.id === phasesRaceId)
   const deleteRace = rows.find((race) => race.id === deleteRaceId)
 
   function invalidate() {
@@ -795,6 +839,14 @@ export default function EventRacesPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      onClick={() => setPhasesRaceId(race.id)}
+                    >
+                      <CalendarClock />
+                      Pricing
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
                       onClick={() => openEdit(race)}
                     >
                       <Pencil />
@@ -847,6 +899,16 @@ export default function EventRacesPage() {
           open={Boolean(categoriesRace)}
           onOpenChange={(open) => {
             if (!open) setCategoriesRaceId(null)
+          }}
+          onChanged={invalidate}
+        />
+
+        <PricingPhasesSheet
+          eventId={eventId}
+          race={phasesRace}
+          open={Boolean(phasesRace)}
+          onOpenChange={(open) => {
+            if (!open) setPhasesRaceId(null)
           }}
           onChanged={invalidate}
         />

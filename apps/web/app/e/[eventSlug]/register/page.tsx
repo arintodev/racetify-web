@@ -1,9 +1,19 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
-import { CalendarClock, CalendarX2, CircleSlash } from "lucide-react"
+import {
+  CalendarClock,
+  CalendarX2,
+  CircleSlash,
+  Sparkles,
+} from "lucide-react"
 
 import { ApiError, type Schemas } from "@workspace/api-client"
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert"
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
@@ -18,9 +28,19 @@ import { ShareButton } from "@/components/share-button"
 import { ShareMenu } from "@/components/share-menu"
 import { toRegistrationConfig } from "@/features/public-registration/api"
 import { RegistrationWizard } from "@/features/public-registration/registration-wizard"
-import type { RegistrationEvent } from "@/features/public-registration/types"
+import {
+  bestPhaseSaving,
+  getStartingPrice,
+  isRaceUnavailable,
+} from "@/features/public-registration/schema"
+import type {
+  PublicRegistrationConfig,
+  RegistrationEvent,
+  RegistrationPricePhase,
+} from "@/features/public-registration/types"
 import { getServerApi } from "@/lib/api/server"
 import {
+  formatCurrency,
   formatDate,
   formatDateTime,
   formatDateRange,
@@ -37,6 +57,28 @@ function slugify(value: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
+}
+
+/** The one phase name shared by every bookable race, with its earliest end, if any. */
+function sharedOpenPhase(
+  config: PublicRegistrationConfig
+): { name: string; endsAt: string } | null {
+  const bookableRaces = config.races.filter(
+    (raceConfig) => !isRaceUnavailable(raceConfig)
+  )
+  if (bookableRaces.length === 0) return null
+
+  const phases = bookableRaces.map((raceConfig) => raceConfig.activePhase)
+  if (phases.some((phase) => phase === null || phase.soldOut)) return null
+
+  const activePhases = phases as RegistrationPricePhase[]
+  const name = activePhases[0]!.name
+  if (!activePhases.every((phase) => phase.name === name)) return null
+
+  const earliest = activePhases.reduce((earliest, phase) =>
+    new Date(phase.endsAt) < new Date(earliest.endsAt) ? phase : earliest
+  )
+  return { name, endsAt: earliest.endsAt }
 }
 
 async function fetchRegistrationConfig(eventSlug: string) {
@@ -185,6 +227,7 @@ export default async function PublicRegistrationPage({
   searchParams: Promise<{
     race?: string | string[]
     category?: string | string[]
+    promo?: string | string[]
   }>
 }) {
   const { eventSlug } = await params
@@ -203,15 +246,22 @@ export default async function PublicRegistrationPage({
 
   const raceParam = firstValue(query.race)
   const categoryParam = firstValue(query.category)
-  const initialRace = config.races.find(
+  const promoParam = firstValue(query.promo).trim().toUpperCase()
+  const presetRace = config.races.find(
     (entry) => entry.race.id === raceParam || entry.race.slug === raceParam
   )
+  // A campaign link can outlive the race's availability; do not preselect a full race.
+  const initialRace =
+    presetRace && !isRaceUnavailable(presetRace) ? presetRace : undefined
   const initialCategory = initialRace?.categories.find(
     (category) =>
       category.id === categoryParam ||
       category.code.toLowerCase() === categoryParam.toLowerCase() ||
       slugify(category.name) === categoryParam.toLowerCase()
   )
+  const startingPrice = getStartingPrice(config)
+  const sharedPhase = sharedOpenPhase(config)
+  const bestSaving = bestPhaseSaving(config)
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 pb-16">
@@ -239,6 +289,13 @@ export default async function PublicRegistrationPage({
             />
           </div>
           <div className="flex flex-wrap gap-1.5 pt-1">
+            {startingPrice !== null ? (
+              <Badge variant="secondary">
+                Entry from {formatCurrency(startingPrice)}
+              </Badge>
+            ) : (
+              <Badge variant="outline">All entries are full</Badge>
+            )}
             <Badge variant="secondary">
               {config.maxParticipantsPerOrder === 1
                 ? "1 participant per order"
@@ -246,6 +303,44 @@ export default async function PublicRegistrationPage({
             </Badge>
             <Badge variant="outline">No account needed</Badge>
           </div>
+          {sharedPhase ? (
+            <Alert
+              role="status"
+              className="mt-1 border-primary/40 bg-primary/10"
+            >
+              <Sparkles aria-hidden="true" className="text-primary" />
+              {bestSaving !== null ? (
+                <>
+                  <AlertTitle>
+                    Save up to{" "}
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(bestSaving)}
+                    </span>{" "}
+                    with {sharedPhase.name}
+                  </AlertTitle>
+                  <AlertDescription>
+                    Ends{" "}
+                    {formatDateTime(
+                      sharedPhase.endsAt,
+                      config.event.timezone
+                    )}{" "}
+                    {timeZoneLabel(config.event.timezone)}.
+                  </AlertDescription>
+                </>
+              ) : (
+                <>
+                  <AlertTitle>
+                    {sharedPhase.name} pricing ends{" "}
+                    {formatDateTime(sharedPhase.endsAt, config.event.timezone)}{" "}
+                    {timeZoneLabel(config.event.timezone)}
+                  </AlertTitle>
+                  <AlertDescription>
+                    Applies to every race currently open.
+                  </AlertDescription>
+                </>
+              )}
+            </Alert>
+          ) : null}
         </CardHeader>
         <CardContent>
           <RegistrationWizard
@@ -253,6 +348,7 @@ export default async function PublicRegistrationPage({
             eventSlug={eventSlug}
             initialRaceId={initialRace?.race.id}
             initialCategoryId={initialCategory?.id}
+            initialPromoCode={promoParam || undefined}
           />
         </CardContent>
       </Card>

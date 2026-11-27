@@ -38,6 +38,7 @@ import { CheckoutStep } from "./checkout-step"
 import { STEP_DESCRIPTIONS, STEP_ORDER, STEP_TITLES } from "./constants"
 import { PaymentStep } from "./payment-step"
 import { OrderSummarySheet, StickyOrderBar } from "./order-summary"
+import { useOrderQuote } from "./use-order-quote"
 import {
   buildOrderLines,
   createDefaultValues,
@@ -101,6 +102,7 @@ export function RegistrationWizard({
   eventSlug,
   initialRaceId,
   initialCategoryId,
+  initialPromoCode,
 }: RegistrationWizardProps) {
   const router = useRouter()
 
@@ -144,6 +146,8 @@ export function RegistrationWizard({
   const [showErrorSummary, setShowErrorSummary] = React.useState(false)
   const [stepError, setStepError] = React.useState<string | null>(null)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
+  const [promoCode, setPromoCode] = React.useState(initialPromoCode ?? "")
+  const [appliedPromo, setAppliedPromo] = React.useState<string | null>(null)
   const [pendingRaceRemoval, setPendingRaceRemoval] = React.useState<
     string | null
   >(null)
@@ -189,6 +193,27 @@ export function RegistrationWizard({
     [config, currentParticipants]
   )
   const total = lines.reduce((sum, line) => sum + line.fee, 0)
+  const quote = useOrderQuote(
+    eventSlug,
+    currentParticipants.map((participant) => ({
+      raceId: participant.raceId,
+      categoryId: participant.categoryId,
+    })),
+    appliedPromo
+  )
+  // Once the quote matches the current selection, its line prices are authoritative: a phase
+  // boundary or a full quota can make them differ from the config snapshot.
+  const quotedLines = React.useMemo(() => {
+    const quoteLines = quote.data?.lines
+    if (!quoteLines || quoteLines.length !== lines.length) return lines
+
+    return lines.map((line, index) => ({
+      ...line,
+      fee: quoteLines[index]?.unitPrice ?? line.fee,
+    }))
+  }, [lines, quote.data])
+  const displayTotal = quote.data?.totalAmount ?? total
+  const displaySavings = quote.data?.savings ?? 0
 
   function focusParticipantHeader(index: number) {
     window.requestAnimationFrame(() => {
@@ -376,10 +401,23 @@ export function RegistrationWizard({
         `/v1/public/events/${eventSlug}/orders`,
         {
           method: "POST",
-          body: toCreateOrderRequest(values),
+          body: toCreateOrderRequest(values, appliedPromo),
           idempotencyKey: idempotencyKeyRef.current,
         }
       )
+
+      // A fully discounted order is already paid; no payment page is needed.
+      if (order.status === "paid") {
+        router.push(`/e/${eventSlug}/register/success/${order.orderNumber}`)
+        return
+      }
+
+      // If a phase boundary or redemption changed the total, let the receipt show the new amount
+      // instead of silently charging a different price than the quote.
+      if (quote.data && order.totalAmount !== quote.data.totalAmount) {
+        router.push(`/e/${eventSlug}/register/success/${order.orderNumber}`)
+        return
+      }
 
       try {
         const payment = await api.request<Schemas["PublicPaymentDto"]>(
@@ -397,6 +435,21 @@ export function RegistrationWizard({
       // A rejected attempt created nothing, so the next submit is a new attempt.
       if (error instanceof ApiError && error.status < 500) {
         idempotencyKeyRef.current = null
+      }
+
+      if (
+        error instanceof ApiError &&
+        (error.code === "capacity_exceeded" ||
+          error.code === "race_not_available")
+      ) {
+        setSubmitError(
+          error.code === "capacity_exceeded"
+            ? "This race is now full. Choose another race, or refresh the page to see the latest availability."
+            : "This race is no longer available. Choose another race."
+        )
+        // Availability came from a cached config; reload it so the race card shows "Full".
+        router.refresh()
+        return
       }
 
       if (error instanceof ApiError && error.isValidationFailed) {
@@ -683,7 +736,18 @@ export function RegistrationWizard({
 
             {step === "checkout" ? (
               <CheckoutStep
-                config={config}
+                quote={quote}
+                lines={quotedLines}
+                promoCode={promoCode}
+                appliedPromo={appliedPromo}
+                onPromoCodeChange={setPromoCode}
+                onApplyPromo={() =>
+                  setAppliedPromo(promoCode.trim() ? promoCode.trim() : null)
+                }
+                onClearPromo={() => {
+                  setPromoCode("")
+                  setAppliedPromo(null)
+                }}
                 onEditParticipant={editParticipant}
                 onContinue={continueFromCheckout}
               />
@@ -691,8 +755,9 @@ export function RegistrationWizard({
 
             {step === "payment" ? (
               <PaymentStep
-                lines={lines}
+                lines={quotedLines}
                 total={total}
+                quote={quote}
                 isSubmitting={form.formState.isSubmitting}
                 submitError={submitError}
               />
@@ -701,7 +766,9 @@ export function RegistrationWizard({
 
           <StickyOrderBar
             participantCount={currentParticipants.length}
-            total={total}
+            total={displayTotal}
+            savings={displaySavings}
+            isPricePending={quote.isLoading}
             ctaLabel={ctaLabel}
             ctaType={step === "payment" ? "submit" : "button"}
             onCta={
@@ -726,8 +793,9 @@ export function RegistrationWizard({
           <OrderSummarySheet
             open={viewOrderOpen}
             onOpenChange={setViewOrderOpen}
-            lines={lines}
-            total={total}
+            lines={quotedLines}
+            total={displayTotal}
+            isPricePending={quote.isLoading}
           />
 
           <AlertDialog

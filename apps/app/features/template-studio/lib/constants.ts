@@ -20,6 +20,12 @@ export const MAX_FONT_BYTES = 2 * 1024 * 1024
 export const MAX_JSON_BYTES = 50 * 1024 * 1024
 export const MAX_OBJECTS = 1000
 
+export const MAX_STUDIO_CONTENT_BYTES = 2 * 1024 * 1024
+export const MAX_IMAGE_UPLOAD_BYTES = 5 * 1024 * 1024
+export const MAX_FONT_UPLOAD_BYTES = 2 * 1024 * 1024
+export const MAX_THUMBNAIL_UPLOAD_BYTES = 1024 * 1024
+export const KEEPALIVE_CONTENT_BYTES = 60 * 1024
+
 export const IMAGE_DOWNSCALE_BYTES = 1.5 * 1024 * 1024
 export const IMAGE_MAX_DIMENSION = 4096
 export const IMAGE_WEBP_QUALITY = 0.9

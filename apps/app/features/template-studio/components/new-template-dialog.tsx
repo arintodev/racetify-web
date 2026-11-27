@@ -139,12 +139,12 @@ export function NewTemplateDialog({
         customHeight,
       })
 
-      await repository.create(eventId, document)
-      toast.success("Draft created")
+      const created = await repository.create(eventId, document)
+      toast.success("Template created")
       form.reset()
       onCreated?.()
       onOpenChange(false)
-      router.push(`/events/${eventId}/template-studio/${document.id}`)
+      router.push(`/events/${eventId}/template-studio/${created.document.id}`)
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : "Could not create the draft."

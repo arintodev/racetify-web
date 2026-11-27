@@ -71,6 +71,11 @@ const PAGE_SIZE = 25
 type Certificate = Schemas["CertificateRowDto"]
 type Job = Schemas["GeneratedDocumentJobDto"]
 
+function templateLabel(template: Schemas["GeneratorTemplateDto"]): string {
+  const studio = template.format === "studio" ? " · Studio" : ""
+  return `${template.name} · v${template.version}${studio}`
+}
+
 const statusFilterItems = [
   { value: "all", label: "All statuses" },
   { value: "pending", label: "Pending" },
@@ -99,7 +104,7 @@ export default function CertificatesPage() {
     queryFn: () =>
       getBrowserApi().request<Schemas["GeneratorTemplateDto"][]>(
         `/v1/events/${eventId}/generator-templates`,
-        { query: { scope: "certificate" } }
+        { query: { scope: "certificate", format: "studio" } }
       ),
   })
 
@@ -269,7 +274,7 @@ export default function CertificatesPage() {
                 <Select
                   items={templateRows.map((template) => ({
                     value: template.id,
-                    label: `${template.name} · v${template.version}`,
+                    label: templateLabel(template),
                   }))}
                   value={templateId}
                   onValueChange={(value) => {
@@ -282,7 +287,7 @@ export default function CertificatesPage() {
                   <SelectContent>
                     {templateRows.map((template) => (
                       <SelectItem key={template.id} value={template.id}>
-                        {template.name} · v{template.version}
+                        {templateLabel(template)}
                       </SelectItem>
                     ))}
                   </SelectContent>

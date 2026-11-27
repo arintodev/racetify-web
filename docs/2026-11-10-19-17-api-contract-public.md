@@ -209,8 +209,21 @@ type PublicRegistrationConfigDTO = {
     slug: string
     distanceKm: number
     startTime: string
+    /** Maximum registrations; 0 means unlimited. */
     capacity: number
+    /** Pending and confirmed registrations currently in this race. */
+    spotsTaken: number
+    /** Effective price right now, after excluding sold-out phases. */
     fee: number
+    /** The organizer's configured regular price. */
+    baseFee: number
+    /**
+     * The phase whose date window contains now, even when its quota is exhausted.
+     * `price` is that phase's price; `fee` is what is charged right now.
+     */
+    activePhase: PublicRegistrationPhaseDTO | null
+    /** The next phase still available for pricing. */
+    nextPhase: PublicRegistrationPhaseDTO | null
     categories: Array<{
       id: string
       name: string
@@ -218,12 +231,52 @@ type PublicRegistrationConfigDTO = {
       gender: "male" | "female" | "mixed" | "open"
       minAge: number
       maxAge: number
+      /** Maximum registrations; 0 means unlimited. */
       quota: number
+      /** Pending and confirmed registrations currently in this category. */
+      spotsTaken: number
+      /** Absolute category price (override or effective race price). */
+      price: number
     }>
   }>
 }
 
+type PublicRegistrationPhaseDTO = {
+  name: string
+  price: number
+  startsAt: string
+  endsAt: string
+  /** Maximum registrations sold at this price; 0 means unlimited. */
+  quota: number
+  /** Entries still available at this price; null when unlimited. */
+  remaining: number | null
+  soldOut: boolean
+}
+
+### Pricing (phases, category overrides, promo codes)
+
+- A race has a base fee plus optional date-based phases (`[startsAt, endsAt)`). The active phase
+  replaces the base fee; gaps fall back to the base fee. A category's `feeOverride` is absolute and
+  replaces the resolved price in every phase.
+- The registration config reports the **time-active** phase in `activePhase`, even when its quota
+  is exhausted (`soldOut: true`, `remaining: 0`). In that case `fee` is the fallback price from the
+  next available phase or the base fee, while `activePhase.price` remains the sold-out phase's
+  price. `nextPhase` only lists a phase that still has quota available.
+- `POST /v1/public/events/{eventSlug}/order-quote` prices
+  `{ items: [{ raceId, categoryId? }], promoCode? }` and returns
+  `{ currency, subtotal, savings, baseSubtotal, discountAmount, platformFee, totalAmount, lines,
+  promo }`. `savings` is the positive gap between each race's base fee and its phase price;
+  category-override lines contribute zero. It is already included in `subtotal`, and
+  `baseSubtotal = subtotal + savings` — never subtract it from the total again. An invalid code
+  returns `200` with `promo.valid = false`; order creation remains strict.
+- Promo codes are event-scoped, can be restricted to races/categories, and can require a minimum
+  item count and/or minimum subtotal (both must pass when both are set). One code per order.
+- Order receipts expose `subtotal`, `discountAmount`, `platformFee`, and `promoCode`; the total is
+  always server-computed. A zero-total order is confirmed immediately (no payment).
+
 type PublicOrderRequest = {
+  /** Optional organizer promo code; always revalidated server-side. */
+  promoCode?: string
   participants: Array<{
     raceId: string
     categoryId: string

@@ -122,11 +122,38 @@ export default async function RegistrationSuccessPage({
                 ))}
               </ul>
 
-              <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
-                <span className="text-muted-foreground">Order total</span>
-                <span className="font-medium tabular-nums">
-                  {formatCurrency(order.totalAmount)}
-                </span>
+              <div className="flex flex-col gap-1 rounded-lg bg-muted/50 px-3 py-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="tabular-nums">
+                    {formatCurrency(order.subtotal ?? 0)}
+                  </span>
+                </div>
+                {(order.discountAmount ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between text-emerald-600">
+                    <span>
+                      Discount
+                      {order.promoCode ? ` · ${order.promoCode}` : ""}
+                    </span>
+                    <span className="tabular-nums">
+                      −{formatCurrency(order.discountAmount ?? 0)}
+                    </span>
+                  </div>
+                ) : null}
+                {(order.platformFee ?? 0) > 0 ? (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Platform fee</span>
+                    <span className="tabular-nums">
+                      {formatCurrency(order.platformFee ?? 0)}
+                    </span>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between border-t pt-1 font-medium">
+                  <span>Order total</span>
+                  <span className="tabular-nums">
+                    {formatCurrency(order.totalAmount)}
+                  </span>
+                </div>
               </div>
             </>
           ) : (

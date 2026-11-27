@@ -1,6 +1,6 @@
 import type { PlaceholderKey } from "./template-document"
 
-export type PlaceholderCategory = "identity" | "race" | "result"
+export type PlaceholderCategory = "identity" | "race" | "result" | "certificate"
 
 export type PlaceholderMeta = {
   key: PlaceholderKey
@@ -15,6 +15,7 @@ export const PLACEHOLDER_CATEGORY_LABELS: Record<PlaceholderCategory, string> = 
   identity: "Participant",
   race: "Race",
   result: "Result",
+  certificate: "Certificate",
 }
 
 export const PLACEHOLDER_CATALOG: readonly PlaceholderMeta[] = [
@@ -113,6 +114,22 @@ export const PLACEHOLDER_CATALOG: readonly PlaceholderMeta[] = [
     sample: "5",
     category: "result",
     maxLength: 16,
+  },
+  {
+    key: "CERTIFICATE_NUMBER",
+    label: "Certificate number",
+    description: "Number assigned when the certificate is generated.",
+    sample: "RCT-2026-000001",
+    category: "certificate",
+    maxLength: 40,
+  },
+  {
+    key: "ISSUE_DATE",
+    label: "Issue date",
+    description: "Date the certificate was generated, as YYYY-MM-DD.",
+    sample: "2026-11-20",
+    category: "certificate",
+    maxLength: 10,
   },
 ] as const
 

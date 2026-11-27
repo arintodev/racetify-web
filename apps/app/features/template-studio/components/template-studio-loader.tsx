@@ -23,6 +23,7 @@ export function TemplateStudioLoader() {
   const params = useParams<{ eventId: string; draftId: string }>()
   const [status, setStatus] = React.useState<LoadStatus>("loading")
   const [document, setDocument] = React.useState<TemplateDocument | null>(null)
+  const [reloadKey, setReloadKey] = React.useState(0)
 
   React.useEffect(() => {
     let cancelled = false
@@ -56,7 +57,7 @@ export function TemplateStudioLoader() {
     return () => {
       cancelled = true
     }
-  }, [params.draftId, params.eventId])
+  }, [params.draftId, params.eventId, reloadKey])
 
   if (status === "loading") {
     return (
@@ -71,8 +72,8 @@ export function TemplateStudioLoader() {
     return (
       <EmptyState
         icon={FileText}
-        title="Draft not found"
-        description="This draft may have been deleted, or it lives in a different browser."
+        title="Template not found"
+        description="This template may have been deleted, or you may not have access to it."
         action={
           <Button
             nativeButton={false}
@@ -91,18 +92,26 @@ export function TemplateStudioLoader() {
     return (
       <EmptyState
         icon={FileText}
-        title="Could not open the draft"
-        description="Browser storage could not be read. Try again from the template list."
+        title="Could not load the template"
+        description="Check your connection and try again."
         action={
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={
-              <Link href={`/events/${params.eventId}/template-studio`} />
-            }
-          >
-            Back to templates
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setReloadKey((value) => value + 1)}
+            >
+              Try again
+            </Button>
+            <Button
+              variant="ghost"
+              nativeButton={false}
+              render={
+                <Link href={`/events/${params.eventId}/template-studio`} />
+              }
+            >
+              Back to templates
+            </Button>
+          </div>
         }
       />
     )

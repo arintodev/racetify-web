@@ -26,7 +26,7 @@ export type EngineObjectUpdate = {
   patch: ObjectPatch
 }
 
-export type SaveState = "saved" | "dirty" | "saving" | "error"
+export type SaveState = "saved" | "dirty" | "saving" | "error" | "offline"
 export type LeftTab = "add" | "layers" | "data"
 export type ReorderDirection = "up" | "down" | "top" | "bottom"
 
@@ -36,6 +36,7 @@ export type EditorState = {
   preview: boolean
   zoom: number
   saveState: SaveState
+  saveError: string | null
   savedAt: string | null
   revision: number
   savedRevision: number
@@ -82,8 +83,9 @@ export type EditorActions = {
   setZoom(zoom: number): void
   setLeftTab(tab: LeftTab): void
   markSaving(): void
-  markSaved(revision: number): void
-  markSaveError(): void
+  markSaved(revision: number, updatedAt?: string): void
+  markSaveError(message?: string): void
+  markOffline(): void
   undo(): void
   redo(): void
 }
@@ -141,6 +143,7 @@ export function createEditorStore(
       preview: false,
       zoom: 1,
       saveState: "saved",
+      saveError: null,
       savedAt: null,
       revision: 0,
       savedRevision: 0,
@@ -508,24 +511,30 @@ export function createEditorStore(
       },
 
       markSaving() {
-        set({ saveState: "saving" })
+        set({ saveState: "saving", saveError: null })
       },
 
-      markSaved(revision) {
+      markSaved(revision, updatedAt) {
         const state = get()
+        const timestamp = updatedAt ?? new Date().toISOString()
         set({
           savedRevision: revision,
-          savedAt: new Date().toISOString(),
+          savedAt: timestamp,
           saveState: state.revision === revision ? "saved" : "dirty",
+          saveError: null,
           document: {
             ...state.document,
-            updatedAt: new Date().toISOString(),
+            updatedAt: timestamp,
           },
         })
       },
 
-      markSaveError() {
-        set({ saveState: "error" })
+      markSaveError(message) {
+        set({ saveState: "error", saveError: message ?? null })
+      },
+
+      markOffline() {
+        set({ saveState: "offline" })
       },
 
       undo() {

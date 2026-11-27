@@ -1,6 +1,6 @@
 "use client"
 
-import { queryKeys, type Schemas } from "@workspace/api-client"
+import { ApiError, queryKeys, type Schemas } from "@workspace/api-client"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Download,
@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   Loader2,
   Play,
+  Printer,
   Ticket,
 } from "lucide-react"
 import Link from "next/link"
@@ -47,12 +48,29 @@ import { formatDateTime } from "@/lib/format"
 
 type Job = Schemas["GeneratedDocumentJobDto"]
 
+const PAPER_ITEMS = [
+  { value: "a3", label: "A3" },
+  { value: "a4", label: "A4" },
+]
+
+const PER_SHEET_ITEMS = ["1", "2", "4", "6", "8"].map((value) => ({
+  value,
+  label: `${value} per sheet`,
+}))
+
+function templateLabel(template: Schemas["GeneratorTemplateDto"]): string {
+  const studio = template.format === "studio" ? " · Studio" : ""
+  return `${template.name} · v${template.version}${studio}`
+}
+
 export default function BibGeneratorPage() {
   const params = useParams<{ eventId: string }>()
   const eventId = params.eventId
   const queryClient = useQueryClient()
   const [templateId, setTemplateId] = React.useState("")
   const [raceId, setRaceId] = React.useState("all")
+  const [paper, setPaper] = React.useState<"a3" | "a4">("a3")
+  const [perSheet, setPerSheet] = React.useState("4")
   const [jobId, setJobId] = React.useState<string | null>(null)
   const [starting, setStarting] = React.useState(false)
 
@@ -143,6 +161,10 @@ export default function BibGeneratorPage() {
               status: "confirmed",
               raceId: raceId === "all" ? undefined : raceId,
             },
+            print: {
+              paper,
+              perSheet: Number(perSheet),
+            },
           } satisfies Schemas["CreateDocumentJobRequest"],
         }
       )
@@ -151,8 +173,14 @@ export default function BibGeneratorPage() {
         queryKey: queryKeys.documentJobs(eventId, { type: "bib" }),
       })
       toast.success("Bib generation started")
-    } catch {
-      toast.error("Could not start bib generation")
+    } catch (error) {
+      const description =
+        error instanceof ApiError
+          ? (error.issues[0]?.message ??
+            error.detail ??
+            "Try again or choose another template.")
+          : "Try again or choose another template."
+      toast.error("Could not start bib generation", { description })
     } finally {
       setStarting(false)
     }
@@ -161,6 +189,38 @@ export default function BibGeneratorPage() {
   function download(jobRow: Job) {
     if (!jobRow.output?.downloadUrl) return
     window.location.assign(`/api${jobRow.output.downloadUrl}`)
+  }
+
+  async function openPrint(jobRow: Job) {
+    if (!jobRow.output?.printAvailable) return
+
+    // Open synchronously so the popup blocker sees a user gesture.
+    const tab = window.open("about:blank", "_blank")
+    if (!tab) {
+      toast.error("Allow pop-ups to open the print PDF")
+      return
+    }
+    tab.opener = null
+
+    try {
+      const print = await getBrowserApi().request<
+        Schemas["DocumentPrintDto"]
+      >(`/v1/events/${eventId}/generated-documents/${jobRow.id}/print`)
+      tab.location.replace(print.downloadUrl)
+    } catch (error) {
+      tab.close()
+      const description =
+        error instanceof ApiError
+          ? (error.issues[0]?.message ?? error.detail ?? "Try again.")
+          : "Try again."
+      toast.error("Could not open print PDF", { description })
+    }
+  }
+
+  function changePaper(value: unknown) {
+    if (value !== "a3" && value !== "a4") return
+    setPaper(value)
+    setPerSheet(value === "a4" ? "2" : "4")
   }
 
   const current = job.data
@@ -208,7 +268,7 @@ export default function BibGeneratorPage() {
               <Select
                 items={templateRows.map((template) => ({
                   value: template.id,
-                  label: `${template.name} · v${template.version}`,
+                  label: templateLabel(template),
                 }))}
                 value={templateId}
                 onValueChange={(value) => {
@@ -221,7 +281,7 @@ export default function BibGeneratorPage() {
                 <SelectContent>
                   {templateRows.map((template) => (
                     <SelectItem key={template.id} value={template.id}>
-                      {template.name} · v{template.version}
+                      {templateLabel(template)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -252,6 +312,59 @@ export default function BibGeneratorPage() {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Print paper
+                </span>
+                <Select
+                  items={PAPER_ITEMS}
+                  value={paper}
+                  onValueChange={changePaper}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="A3" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAPER_ITEMS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">
+                  Bibs per sheet
+                </span>
+                <Select
+                  items={PER_SHEET_ITEMS}
+                  value={perSheet}
+                  onValueChange={(value) => {
+                    if (typeof value === "string") setPerSheet(value)
+                  }}
+                >
+                  <SelectTrigger className="w-full">
+                    <SelectValue placeholder="4 per sheet" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PER_SHEET_ITEMS.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <p className="text-xs text-muted-foreground">
+              Studio bib templates also generate a print PDF. The layout
+              auto-fits the chosen bibs per sheet with no margins or crop marks;
+              paper orientation is chosen automatically.
+            </p>
 
             <div className="flex flex-wrap items-center gap-3">
               <Badge variant="secondary">
@@ -302,15 +415,36 @@ export default function BibGeneratorPage() {
                   <AlertDescription>{current.error.message}</AlertDescription>
                 </Alert>
               ) : null}
-              {current.output?.downloadUrl ? (
-                <Button
-                  variant="outline"
-                  onClick={() => download(current)}
-                >
-                  <Download />
-                  Download bibs
-                </Button>
-              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {current.output?.downloadUrl ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => download(current)}
+                  >
+                    <Download />
+                    Download bibs
+                  </Button>
+                ) : null}
+                {current.output?.printAvailable ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => void openPrint(current)}
+                  >
+                    <Printer />
+                    Open print PDF ({current.output.printPageCount ?? 0}{" "}
+                    {(current.output.printPageCount ?? 0) === 1
+                      ? "page"
+                      : "pages"}
+                    )
+                  </Button>
+                ) : null}
+                {current.output?.printAvailable ? (
+                  <Badge variant="outline">
+                    {(current.output.printPaper ?? "a3").toUpperCase()} ·{" "}
+                    {current.output.printPerSheet ?? 0}/sheet
+                  </Badge>
+                ) : null}
+              </div>
             </CardContent>
           </Card>
         ) : null}
@@ -335,6 +469,11 @@ export default function BibGeneratorPage() {
                     {formatDateTime(jobRow.createdAt)} ·{" "}
                     {jobRow.progress.succeeded} succeeded,{" "}
                     {jobRow.progress.failed} failed
+                    {jobRow.output?.printAvailable
+                      ? ` · ${jobRow.output.printPageCount ?? 0} pages · ${(
+                          jobRow.output.printPaper ?? "a3"
+                        ).toUpperCase()} · ${jobRow.output.printPerSheet ?? 0}/sheet`
+                      : ""}
                   </p>
                 </div>
                 <Badge variant="outline">{jobRow.status}</Badge>
@@ -346,6 +485,16 @@ export default function BibGeneratorPage() {
                   >
                     <Download />
                     Download
+                  </Button>
+                ) : null}
+                {jobRow.output?.printAvailable ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void openPrint(jobRow)}
+                  >
+                    <Printer />
+                    Print
                   </Button>
                 ) : null}
               </div>

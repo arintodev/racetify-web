@@ -1,6 +1,7 @@
 # Template Studio — Frontend Implementation (Phases 1–2)
 
-> **Status:** Implemented; build-green
+> **Status:** Implemented; build-green. Server persistence and bib generation were added on
+> 2026-11-19 — see [Server repository](./2026-11-19-21-20-template-studio-server-repository.md).
 > **Owner:** Frontend
 > **Date:** 2026-11-13
 > **Plan:** [Template Studio frontend plan](./2026-11-13-01-48-template-studio-frontend-plan.md)
@@ -24,15 +25,18 @@ phase must pick up.
   - X/Y/W/H, rotation, opacity fields; alignment relative to canvas or selection,
   - undo/redo with gesture and field coalescing, keyboard shortcuts, zoom/pan/fit,
   - font picker (system, event fonts by family name, uploaded fonts), font upload via FontFace,
-  - data panel with the 12 placeholder tokens, insert-at-caret, replace-text, editable sample
+  - data panel with the 14 placeholder tokens, insert-at-caret, replace-text, editable sample
     values, unknown-token validation, and a read-only sample-data preview,
   - autosave to IndexedDB (debounced, with thumbnails), export/import JSON, unsaved-changes guard,
   - mobile fallback that does not mount Fabric.
 - **Entry points:** Documents → Template Studio in the event navigation, plus “Template Studio”
   buttons on Bib generator and Certificates.
 
-Nothing is written to the API. Drafts are local to the browser and are not generator templates yet;
-both the library and editor say so.
+> **Update 2026-11-19:** the local-only behaviour described above has been replaced. Templates are
+> now saved through the generator-templates API (format `studio`) with image/font assets in object
+> storage, and studio **bib** templates can generate bibs. The Certificates page still hides studio
+> templates. See [Server repository](./2026-11-19-21-20-template-studio-server-repository.md) and
+> [Bib generation](../../racetify-api/docs/2026-11-19-21-10-template-studio-bib-generation.md).
 
 ---
 
@@ -145,11 +149,11 @@ Headless verification (Fabric + jsdom, temporary harness) against `test svg (1).
 
 ## 6. Deferred (next phase)
 
-- Server persistence and versioning; the current API still accepts only SVG or its restricted
-  `rect|text|image` JSON with `{{camelCase}}` variables.
-- Compiled-SVG generation (`design.svg`) and validation.
+- Certificate generation from studio templates; studio bib generation is implemented.
+- A stored compiled-SVG artifact (`design.svg`); the server currently compiles to SVG per render.
 - QR code and barcode placeholder elements.
-- Template assets/fonts in storage (presigned uploads, stable references, signed font URLs).
-- Backend placeholder catalog expansion to the 12 UI tokens.
+- A server-side template duplicate endpoint (the client currently re-uploads assets).
+- Studio template preview inside the Bib generator picker.
 - In-app Back/Forward blocking (only `beforeunload` and autosave flush are covered).
 - Image replace/crop, nested group editing, and vector pen tools.
+- Orphaned object cleanup for event deletion (template deletion cleans up its own objects).

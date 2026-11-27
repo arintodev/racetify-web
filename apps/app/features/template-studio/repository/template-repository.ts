@@ -12,7 +12,7 @@ export type DraftSummary = {
   dpi: number
   objectCount: number
   updatedAt: string
-  thumbnailDataUrl: string | null
+  thumbnailUrl: string | null
 }
 
 export type TemplateDraft = {
@@ -23,7 +23,12 @@ export type TemplateDraft = {
 export type DraftRecord = {
   eventId: string
   document: TemplateDocument
-  thumbnailDataUrl: string | null
+  thumbnailUrl: string | null
+}
+
+export type SaveOptions = {
+  /** Prefer a keepalive request for a small final save when the page is closing. */
+  keepalive?: boolean
 }
 
 export interface TemplateRepository {
@@ -34,23 +39,34 @@ export interface TemplateRepository {
   save(
     eventId: string,
     document: TemplateDocument,
-    thumbnailDataUrl?: string | null
+    thumbnailDataUrl?: string | null,
+    options?: SaveOptions
   ): Promise<TemplateDraft>
   delete(eventId: string, draftId: string): Promise<void>
   duplicate(eventId: string, draftId: string): Promise<TemplateDraft>
 }
 
 export class TemplateStorageError extends Error {
-  constructor(message: string) {
+  readonly status: number | undefined
+  readonly code: string | undefined
+  readonly retryable: boolean
+
+  constructor(
+    message: string,
+    options: { status?: number; code?: string; retryable?: boolean } = {}
+  ) {
     super(message)
     this.name = "TemplateStorageError"
+    this.status = options.status
+    this.code = options.code
+    this.retryable = options.retryable ?? false
   }
 }
 
 export function summarizeDraft(
   eventId: string,
   document: TemplateDocument,
-  thumbnailDataUrl: string | null
+  thumbnailUrl: string | null
 ): DraftSummary {
   return {
     id: document.id,
@@ -63,13 +79,13 @@ export function summarizeDraft(
     dpi: document.canvas.dpi,
     objectCount: document.objects.length,
     updatedAt: document.updatedAt,
-    thumbnailDataUrl,
+    thumbnailUrl,
   }
 }
 
 export function toDraft(eventId: string, record: DraftRecord): TemplateDraft {
   return {
-    summary: summarizeDraft(eventId, record.document, record.thumbnailDataUrl),
+    summary: summarizeDraft(eventId, record.document, record.thumbnailUrl),
     document: record.document,
   }
 }

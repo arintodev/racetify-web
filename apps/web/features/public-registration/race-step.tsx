@@ -11,6 +11,7 @@ import {
 import type { PublicRegistrationConfig } from "./types"
 
 import { RaceOptionCard } from "./race-option-card"
+import { isRaceUnavailable } from "./schema"
 
 export function RaceStep({
   config,
@@ -29,6 +30,7 @@ export function RaceStep({
     0
   )
   const maxReached = totalParticipants >= config.maxParticipantsPerOrder
+  const allUnavailable = config.races.every(isRaceUnavailable)
 
   if (config.races.length === 0) {
     return (
@@ -59,6 +61,16 @@ export function RaceStep({
           />
         ))}
       </div>
+
+      {allUnavailable ? (
+        <Alert>
+          <AlertTitle>All races are full</AlertTitle>
+          <AlertDescription>
+            No entries are available right now. Refresh the page to check again,
+            or contact the organizer.
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {maxReached ? (
         <Alert>

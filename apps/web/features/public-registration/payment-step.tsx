@@ -16,17 +16,25 @@ import {
   CardTitle,
 } from "@workspace/ui/components/card"
 
-import { OrderSummaryLines, OrderTotal } from "./order-summary"
+import {
+  OrderQuoteBreakdown,
+  OrderSummaryLines,
+  OrderTotal,
+  QuotePending,
+} from "./order-summary"
 import type { OrderLine } from "./types"
+import type { OrderQuoteState } from "./use-order-quote"
 
 export function PaymentStep({
   lines,
   total,
+  quote,
   isSubmitting,
   submitError,
 }: {
   lines: OrderLine[]
   total: number
+  quote: OrderQuoteState
   isSubmitting: boolean
   submitError: string | null
 }) {
@@ -48,7 +56,25 @@ export function PaymentStep({
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           <OrderSummaryLines lines={lines} />
-          <OrderTotal total={total} />
+          {quote.isLoading ? (
+            <QuotePending />
+          ) : quote.data ? (
+            <OrderQuoteBreakdown quote={quote.data} />
+          ) : (
+            <>
+              <OrderTotal
+                total={total}
+                isEstimate
+                note="The final total, including fees and any discount, is confirmed when you complete registration."
+              />
+              {quote.error ? (
+                <p className="text-xs text-muted-foreground">
+                  We couldn't refresh the price. The server will confirm it when
+                  you complete registration.
+                </p>
+              ) : null}
+            </>
+          )}
         </CardContent>
       </Card>
 

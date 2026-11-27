@@ -112,8 +112,9 @@ export function FontUploadDialog({
         <DialogHeader>
           <DialogTitle>Upload a font</DialogTitle>
           <DialogDescription>
-            The font is embedded in this browser draft. You are responsible for
-            its licence.
+            The font is saved with this template. You are responsible for its
+            licence. TTF and OTF render in generated bibs; WOFF and WOFF2 are
+            editor-only for now.
           </DialogDescription>
         </DialogHeader>
 

@@ -12,6 +12,7 @@ import {
   Pencil,
   Search,
   Ticket,
+  UserCheck,
   UserRound,
   UserX,
 } from "lucide-react"
@@ -512,6 +513,8 @@ export default function EventParticipantsPage() {
   const [cancelRegistrationId, setCancelRegistrationId] = React.useState<
     string | null
   >(null)
+  const [confirmingRegistrationId, setConfirmingRegistrationId] =
+    React.useState<string | null>(null)
   const [importOpen, setImportOpen] = React.useState(false)
   const [exporting, setExporting] = React.useState(false)
 
@@ -640,6 +643,27 @@ export default function EventParticipantsPage() {
             : "Try again.",
       })
       throw error
+    }
+  }
+
+  async function confirmRegistration(registrationId: string) {
+    setConfirmingRegistrationId(registrationId)
+    try {
+      await getBrowserApi().request(
+        `/v1/events/${eventId}/registrations/${registrationId}/confirm`,
+        { method: "POST" }
+      )
+      invalidateParticipants()
+      toast.success("Registration confirmed")
+    } catch (error) {
+      toast.error("Could not confirm the registration", {
+        description:
+          error instanceof ApiError
+            ? (error.issues[0]?.message ?? error.detail ?? "Try again.")
+            : "Try again.",
+      })
+    } finally {
+      setConfirmingRegistrationId(null)
     }
   }
 
@@ -987,6 +1011,25 @@ export default function EventParticipantsPage() {
                                   <Ticket />
                                   Assign bib
                                 </DropdownMenuItem>
+                                {row.registration.status === "pending" ? (
+                                  <DropdownMenuItem
+                                    disabled={
+                                      confirmingRegistrationId ===
+                                      row.registration.id
+                                    }
+                                    onClick={() =>
+                                      void confirmRegistration(
+                                        row.registration.id
+                                      )
+                                    }
+                                  >
+                                    <UserCheck />
+                                    {confirmingRegistrationId ===
+                                    row.registration.id
+                                      ? "Confirming…"
+                                      : "Confirm registration"}
+                                  </DropdownMenuItem>
+                                ) : null}
                                 <DropdownMenuSeparator />
                                 {row.registration.status === "pending" ||
                                 row.registration.status === "confirmed" ? (

@@ -106,6 +106,8 @@ export type RequestOptions = {
   headers?: HeadersInit
   signal?: AbortSignal
   idempotencyKey?: string
+  /** Keep the request alive after the page is hidden/unloaded (small bodies only). */
+  keepalive?: boolean
   /** Set false for endpoints that are CSRF-exempt (login, register, etc.). */
   csrf?: boolean
 }
@@ -197,6 +199,7 @@ export function createApiClient(options: ApiClientOptions) {
         body,
         credentials,
         signal: requestOptions.signal,
+        keepalive: requestOptions.keepalive,
       }
     )
 

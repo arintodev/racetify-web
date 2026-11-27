@@ -117,10 +117,19 @@ function StudioWorkspace({ eventId }: { eventId: string }) {
       {!persistent ? (
         <Alert className="shrink-0 rounded-none border-x-0 border-t-0">
           <TriangleAlert />
-          <AlertTitle>Browser storage is unavailable</AlertTitle>
+          <AlertTitle>Draft storage is unavailable</AlertTitle>
           <AlertDescription>
             This draft is kept in memory only. Export it before leaving this
             page.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {saveState === "offline" ? (
+        <Alert className="shrink-0 rounded-none border-x-0 border-t-0">
+          <TriangleAlert />
+          <AlertTitle>Offline</AlertTitle>
+          <AlertDescription>
+            Changes are kept locally and will save when the connection returns.
           </AlertDescription>
         </Alert>
       ) : null}
