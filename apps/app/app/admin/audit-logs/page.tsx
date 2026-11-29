@@ -45,7 +45,10 @@ export default function AdminAuditLogsPage() {
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const logs = useQuery({
-    queryKey: queryKeys.adminAudit({ q: query.trim() || undefined }),
+    queryKey: queryKeys.adminAudit({
+      q: query.trim() || undefined,
+      cursor,
+    }),
     queryFn: () =>
       getBrowserApi().requestEnvelope<AuditRow[]>("/v1/admin/audit-logs", {
         query: { q: query.trim() || undefined, limit: 25, cursor },
@@ -77,7 +80,10 @@ export default function AdminAuditLogsPage() {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+            onChange={(changeEvent) => {
+              setQuery(changeEvent.target.value)
+              setCursor(undefined)
+            }}
             placeholder="Search action or resource"
             className="pl-8"
             aria-label="Search audit logs"
@@ -216,9 +222,7 @@ export default function AdminAuditLogsPage() {
                     <p className="mt-1">{detail.data.ipAddress ?? "—"}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">
-                      Request ID
-                    </p>
+                    <p className="text-xs text-muted-foreground">Request ID</p>
                     <p className="mt-1 font-mono text-xs break-all">
                       {detail.data.requestId ?? "—"}
                     </p>
@@ -226,7 +230,7 @@ export default function AdminAuditLogsPage() {
                 </div>
                 <div>
                   <p className="text-xs text-muted-foreground">User agent</p>
-                  <p className="mt-1 break-all text-xs">
+                  <p className="mt-1 text-xs break-all">
                     {detail.data.userAgent ?? "—"}
                   </p>
                 </div>

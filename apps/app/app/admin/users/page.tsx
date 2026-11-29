@@ -63,6 +63,7 @@ export default function AdminUsersPage() {
     queryKey: queryKeys.adminUsers({
       q: query.trim() || undefined,
       status,
+      cursor,
     }),
     queryFn: () =>
       getBrowserApi().requestEnvelope<UserRow[]>("/v1/admin/users", {
@@ -91,7 +92,10 @@ export default function AdminUsersPage() {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+              onChange={(changeEvent) => {
+                setQuery(changeEvent.target.value)
+                setCursor(undefined)
+              }}
               placeholder="Search name or email"
               className="pl-8"
               aria-label="Search users"
@@ -101,7 +105,10 @@ export default function AdminUsersPage() {
             items={statusItems}
             value={status}
             onValueChange={(value) => {
-              if (typeof value === "string") setStatus(value)
+              if (typeof value === "string") {
+                setStatus(value)
+                setCursor(undefined)
+              }
             }}
           >
             <SelectTrigger className="w-[160px]" aria-label="Filter by status">

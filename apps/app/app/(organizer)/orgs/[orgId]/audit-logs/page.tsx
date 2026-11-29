@@ -39,7 +39,7 @@ export default function OrganizationAuditLogsPage() {
   const [cursor, setCursor] = React.useState<string | undefined>(undefined)
 
   const logs = useQuery({
-    queryKey: ["org", orgId, "audit", { q: query.trim() }],
+    queryKey: ["org", orgId, "audit", { q: query.trim(), cursor }],
     queryFn: () =>
       getBrowserApi().requestEnvelope<AuditRow[]>(
         `/v1/orgs/${orgId}/audit-logs`,
@@ -62,7 +62,10 @@ export default function OrganizationAuditLogsPage() {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
-            onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+            onChange={(changeEvent) => {
+              setQuery(changeEvent.target.value)
+              setCursor(undefined)
+            }}
             placeholder="Search action or resource"
             className="pl-8"
             aria-label="Search audit logs"

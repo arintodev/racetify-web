@@ -60,7 +60,7 @@ export default function WebhookDeliveriesPage() {
   })
 
   const deliveries = useQuery({
-    queryKey: ["admin", "webhook", webhookId, "deliveries"],
+    queryKey: ["admin", "webhook", webhookId, "deliveries", { cursor }],
     queryFn: () =>
       getBrowserApi().requestEnvelope<Delivery[]>(
         `/v1/admin/webhooks/${webhookId}/deliveries`,
@@ -109,10 +109,7 @@ export default function WebhookDeliveriesPage() {
   return (
     <RequirePermission permission="system:webhooks:view">
       <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Webhook deliveries"
-          description={data.url}
-        />
+        <PageHeader title="Webhook deliveries" description={data.url} />
 
         <Card>
           <CardHeader>
@@ -187,16 +184,12 @@ export default function WebhookDeliveriesPage() {
                     <TableCell className="tabular-nums">
                       {row.attempts}
                     </TableCell>
-                    <TableCell>
-                      {row.responseStatus ?? "—"}
-                    </TableCell>
+                    <TableCell>{row.responseStatus ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDateTime(row.createdAt)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {row.deliveredAt
-                        ? formatDateTime(row.deliveredAt)
-                        : "—"}
+                      {row.deliveredAt ? formatDateTime(row.deliveredAt) : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -268,9 +261,7 @@ export default function WebhookDeliveriesPage() {
                     </p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">
-                      Next retry
-                    </p>
+                    <p className="text-xs text-muted-foreground">Next retry</p>
                     <p className="mt-1">
                       {selectedRow.nextRetryAt
                         ? formatDateTime(selectedRow.nextRetryAt)

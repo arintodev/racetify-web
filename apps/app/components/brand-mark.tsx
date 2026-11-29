@@ -1,4 +1,4 @@
-import { Flag } from "lucide-react"
+import Image from "next/image"
 
 import { cn } from "@workspace/ui/lib/utils"
 
@@ -11,9 +11,14 @@ export function BrandMark({
 }) {
   return (
     <div className={cn("flex items-center gap-2.5", className)}>
-      <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Flag className="size-5" />
-      </div>
+      <Image
+        src="/logo.png"
+        alt=""
+        width={200}
+        height={200}
+        className="size-9"
+        priority
+      />
       <div className="leading-tight">
         <span className="text-lg font-semibold tracking-tight">Racetify</span>
         {showSubtitle ? (

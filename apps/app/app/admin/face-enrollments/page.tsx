@@ -63,7 +63,11 @@ export default function AdminFaceEnrollmentsPage() {
   const [detailId, setDetailId] = React.useState<string | null>(null)
 
   const enrollments = useQuery({
-    queryKey: ["admin", "face-enrollments", { q: query.trim(), status }],
+    queryKey: [
+      "admin",
+      "face-enrollments",
+      { q: query.trim(), status, cursor },
+    ],
     queryFn: () =>
       getBrowserApi().requestEnvelope<EnrollmentRow[]>(
         "/v1/admin/face-enrollments",
@@ -115,7 +119,10 @@ export default function AdminFaceEnrollmentsPage() {
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
-              onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+              onChange={(changeEvent) => {
+                setQuery(changeEvent.target.value)
+                setCursor(undefined)
+              }}
               placeholder="Search subject or organization"
               className="pl-8"
               aria-label="Search enrollments"
@@ -125,7 +132,10 @@ export default function AdminFaceEnrollmentsPage() {
             items={statusItems}
             value={status}
             onValueChange={(value) => {
-              if (typeof value === "string") setStatus(value)
+              if (typeof value === "string") {
+                setStatus(value)
+                setCursor(undefined)
+              }
             }}
           >
             <SelectTrigger className="w-[160px]" aria-label="Filter by status">
@@ -203,9 +213,7 @@ export default function AdminFaceEnrollmentsPage() {
                       />
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {row.consentedAt
-                        ? formatDateTime(row.consentedAt)
-                        : "—"}
+                      {row.consentedAt ? formatDateTime(row.consentedAt) : "—"}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button
@@ -247,9 +255,7 @@ export default function AdminFaceEnrollmentsPage() {
               <SheetDescription>{detailId}</SheetDescription>
             </SheetHeader>
             <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4">
-              {detail.isPending ? (
-                <Skeleton className="h-40 w-full" />
-              ) : null}
+              {detail.isPending ? <Skeleton className="h-40 w-full" /> : null}
               {detail.data ? (
                 <>
                   <div className="flex flex-wrap gap-2">

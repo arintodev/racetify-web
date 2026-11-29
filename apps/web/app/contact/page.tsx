@@ -55,11 +55,6 @@ export default function ContactPage() {
             </Button>
           </CardContent>
         </Card>
-
-        <p className="mt-4 text-sm text-muted-foreground">
-          This is a placeholder contact address for the demo. Replace it with
-          the real support email before launch or review.
-        </p>
       </div>
     </MarketingShell>
   )

@@ -16,7 +16,7 @@ const organizationJsonLd = {
   "@type": "Organization",
   name: "Racetify",
   url: "https://racetify.com",
-  logo: "https://racetify.com/icon.svg",
+  logo: "https://racetify.com/logo.png",
   description,
   email: "hello@racetify.com",
   contactPoint: {

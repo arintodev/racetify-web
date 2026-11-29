@@ -99,6 +99,10 @@ export default function CertificatesPage() {
   const [starting, setStarting] = React.useState(false)
   const [revokeId, setRevokeId] = React.useState<string | null>(null)
 
+  React.useEffect(() => {
+    setCursor(undefined)
+  }, [query, statusFilter, raceId])
+
   const templates = useQuery({
     queryKey: [...queryKeys.templates(eventId), "certificate"],
     queryFn: () =>
@@ -139,7 +143,10 @@ export default function CertificatesPage() {
   })
 
   const job = useQuery({
-    queryKey: [...queryKeys.documentJobs(eventId, { type: "certificate" }), jobId],
+    queryKey: [
+      ...queryKeys.documentJobs(eventId, { type: "certificate" }),
+      jobId,
+    ],
     queryFn: () =>
       getBrowserApi().request<Job>(
         `/v1/events/${eventId}/generated-documents/${jobId}`
@@ -323,11 +330,7 @@ export default function CertificatesPage() {
                   onClick={() => void generate()}
                   disabled={starting || !templateId}
                 >
-                  {starting ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <Play />
-                  )}
+                  {starting ? <Loader2 className="animate-spin" /> : <Play />}
                   {starting ? "Starting…" : "Generate certificates"}
                 </Button>
                 {job.data ? (
@@ -490,14 +493,11 @@ export default function CertificatesPage() {
                               Download
                             </Button>
                           ) : null}
-                          {canRevoke &&
-                          row.certificate.status === "issued" ? (
+                          {canRevoke && row.certificate.status === "issued" ? (
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() =>
-                                setRevokeId(row.certificate.id)
-                              }
+                              onClick={() => setRevokeId(row.certificate.id)}
                             >
                               <ShieldX />
                               Revoke

@@ -20,6 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui/components/select"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@workspace/ui/components/sheet"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 import {
   Table,
@@ -37,11 +44,11 @@ import { RequirePermission } from "@/lib/auth/require-permission"
 import { formatDateTime } from "@/lib/format"
 
 type JobRow = Schemas["AdminJobRowDto"]
+type JobDetail = Schemas["AdminJobDetailDto"]
 
 const statusItems = [
   { value: "all", label: "All statuses" },
   { value: "pending", label: "Pending" },
-  { value: "dispatched", label: "Dispatched" },
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
 ]
@@ -50,9 +57,10 @@ export default function AdminJobsPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = React.useState("all")
   const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const jobs = useQuery({
-    queryKey: queryKeys.adminJobs({ status }),
+    queryKey: queryKeys.adminJobs({ status, cursor }),
     queryFn: () =>
       getBrowserApi().requestEnvelope<JobRow[]>("/v1/admin/jobs", {
         query: {
@@ -63,12 +71,21 @@ export default function AdminJobsPage() {
       }),
   })
 
+  const detail = useQuery({
+    queryKey: ["admin", "jobs", "detail", selectedId],
+    queryFn: () =>
+      getBrowserApi().request<JobDetail>(`/v1/admin/jobs/${selectedId}`),
+    enabled: Boolean(selectedId),
+    retry: false,
+  })
+
   const rows = jobs.data?.data ?? []
   const pagination = jobs.data?.meta.pagination
+  const job = detail.data
 
-  async function retry(job: JobRow) {
+  async function retry(jobId: string) {
     try {
-      await getBrowserApi().request(`/v1/admin/jobs/${job.id}/retry`, {
+      await getBrowserApi().request(`/v1/admin/jobs/${jobId}/retry`, {
         method: "POST",
       })
       toast.success("Job re-queued")
@@ -91,7 +108,10 @@ export default function AdminJobsPage() {
             items={statusItems}
             value={status}
             onValueChange={(value) => {
-              if (typeof value === "string") setStatus(value)
+              if (typeof value === "string") {
+                setStatus(value)
+                setCursor(undefined)
+              }
             }}
           >
             <SelectTrigger className="w-[170px]" aria-label="Filter by status">
@@ -164,16 +184,25 @@ export default function AdminJobsPage() {
                       {row.error?.message ?? "—"}
                     </TableCell>
                     <TableCell className="text-right">
-                      {row.status === "failed" ? (
+                      <div className="flex justify-end gap-2">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={() => void retry(row)}
+                          onClick={() => setSelectedId(row.id)}
                         >
-                          <RotateCcw />
-                          Retry
+                          View
                         </Button>
-                      ) : null}
+                        {row.status === "failed" ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void retry(row.id)}
+                          >
+                            <RotateCcw />
+                            Retry
+                          </Button>
+                        ) : null}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
@@ -181,6 +210,132 @@ export default function AdminJobsPage() {
             </Table>
           </div>
         ) : null}
+
+        <Sheet
+          open={Boolean(selectedId)}
+          onOpenChange={(open) => {
+            if (!open) setSelectedId(null)
+          }}
+        >
+          <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+            <SheetHeader>
+              <SheetTitle>Job</SheetTitle>
+              <SheetDescription>
+                {job?.type ?? "Loading job detail…"}
+              </SheetDescription>
+            </SheetHeader>
+            {detail.isPending ? (
+              <div className="px-4">
+                <Skeleton className="h-40 w-full rounded-xl" />
+              </div>
+            ) : null}
+            {detail.isError ? (
+              <div className="px-4">
+                <Alert variant="destructive">
+                  <AlertTitle>Could not load this job</AlertTitle>
+                  <AlertDescription>Check your connection.</AlertDescription>
+                </Alert>
+              </div>
+            ) : null}
+            {job ? (
+              <div className="flex flex-col gap-4 px-4 pb-6 text-sm">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Status</p>
+                    <Badge
+                      className="mt-1"
+                      variant={
+                        job.status === "failed" ? "destructive" : "outline"
+                      }
+                    >
+                      {job.status}
+                    </Badge>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Attempts</p>
+                    <p className="mt-1 tabular-nums">{job.attempts}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Created</p>
+                    <p className="mt-1">{formatDateTime(job.createdAt)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Available</p>
+                    <p className="mt-1">{formatDateTime(job.availableAt)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Started</p>
+                    <p className="mt-1">
+                      {job.startedAt ? formatDateTime(job.startedAt) : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Completed</p>
+                    <p className="mt-1">
+                      {job.completedAt ? formatDateTime(job.completedAt) : "—"}
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-xs text-muted-foreground">Scope</p>
+                    <p className="mt-1 font-mono text-xs">
+                      {job.scope.orgId ?? job.scope.eventId ?? "Platform"}
+                    </p>
+                  </div>
+                  <div className="col-span-2">
+                    <p className="text-xs text-muted-foreground">Job ID</p>
+                    <p className="mt-1 font-mono text-xs break-all">{job.id}</p>
+                  </div>
+                </div>
+
+                {job.error ? (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Error</p>
+                    <div className="mt-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+                      <p className="font-mono text-xs text-destructive">
+                        {job.error.code}
+                      </p>
+                      <p className="mt-1 text-xs break-all">
+                        {job.error.message}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div>
+                  <p className="text-xs text-muted-foreground">Payload keys</p>
+                  {job.payloadKeys.length > 0 ? (
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {job.payloadKeys.map((key) => (
+                        <Badge key={key} variant="secondary">
+                          {key}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      No payload keys.
+                    </p>
+                  )}
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Payload values are not exposed by the admin API.
+                  </p>
+                </div>
+
+                {job.status === "failed" ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="self-start"
+                    onClick={() => void retry(job.id)}
+                  >
+                    <RotateCcw />
+                    Retry job
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </SheetContent>
+        </Sheet>
 
         <div className="flex justify-end">
           <Button
