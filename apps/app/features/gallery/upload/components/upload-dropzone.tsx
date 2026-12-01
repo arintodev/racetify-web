@@ -82,7 +82,7 @@ export function UploadDropzone({
             : "Drag photos or folders here"}
         </p>
         <p className="text-xs text-muted-foreground">
-          JPEG, PNG or WebP · up to 15 MB · 2100 px · EXIF kept
+          JPEG, PNG or WebP · 2400 px · EXIF kept
         </p>
       </div>
 

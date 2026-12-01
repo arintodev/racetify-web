@@ -164,4 +164,6 @@ default applies to `proxy.ts`, and this app uses `rewrites()`, so no config chan
 - Public registration.
 - Batch public item lookup for face results (currently one detail request per ID, max 50).
 - URL persistence/resume of an in-progress face search.
-- Organizer face-search UI (the enrolled/selfie endpoints remain backend-only).
+- Enrolled-subject face search UI (the `/face-searches/enrolled` endpoint remains backend-only).
+  The organizer gallery now has selfie face search and bib search as of 2026-12-02; see
+  `2026-12-02-01-30-organizer-gallery-bib-and-face-search.md`.

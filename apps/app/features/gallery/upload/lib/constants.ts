@@ -1,4 +1,4 @@
-export const MAX_EDGE = 2_100
+export const MAX_EDGE = 2_300
 export const MAX_FILE_BYTES = 15 * 1024 * 1024
 export const MAX_RAW_BYTES = 80 * 1024 * 1024
 export const MAX_RAW_PIXELS = 100_000_000
@@ -14,7 +14,7 @@ export const QUIET_FLUSH_MS = 600
 export const PRESIGN_SAFETY_MS = 90_000
 export const PROGRESS_TICK_MS = 200
 
-export const JPEG_QUALITY = 0.9
+export const JPEG_QUALITY = 0.95
 export const JPEG_QUALITY_FALLBACKS = [0.8, 0.72]
 
 export const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"])

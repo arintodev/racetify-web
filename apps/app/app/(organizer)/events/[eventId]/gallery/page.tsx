@@ -2,7 +2,15 @@
 
 import { queryKeys, type Schemas } from "@workspace/api-client"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { CheckSquare, FolderOpen, Images, Search, Upload } from "lucide-react"
+import {
+  CheckSquare,
+  FolderOpen,
+  Hash,
+  Images,
+  ScanFace,
+  Search,
+  Upload,
+} from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import * as React from "react"
@@ -22,7 +30,6 @@ import {
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert"
-import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import {
@@ -46,6 +53,10 @@ import {
   type BulkMoveResult,
   type MoveItemRef,
 } from "@/features/gallery/items"
+import {
+  FaceSearchDialog,
+  FaceSearchResultsBar,
+} from "@/features/gallery/face-search"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
 import { useCan } from "@/lib/auth/session-provider"
@@ -75,9 +86,14 @@ export default function EventGalleryPage() {
   const queryClient = useQueryClient()
 
   const [query, setQuery] = React.useState("")
+  const [bibQuery, setBibQuery] = React.useState("")
   const [collectionFilter, setCollectionFilter] = React.useState("all")
   const [bibFilter, setBibFilter] = React.useState("all")
   const [faceFilter, setFaceFilter] = React.useState("all")
+  const [faceSearchOpen, setFaceSearchOpen] = React.useState(false)
+  const [faceMatches, setFaceMatches] = React.useState<
+    Schemas["FaceSearchResultDto"] | null
+  >(null)
   const [cursor, setCursor] = React.useState<string | undefined>(undefined)
   const [cursorHistory, setCursorHistory] = React.useState<
     Array<string | undefined>
@@ -98,7 +114,8 @@ export default function EventGalleryPage() {
     setCursorHistory([])
     setSelectionMode(false)
     setSelectedItems(new Map())
-  }, [query, collectionFilter, bibFilter, faceFilter])
+    setFaceMatches(null)
+  }, [query, bibQuery, collectionFilter, bibFilter, faceFilter])
 
   const event = useQuery({
     queryKey: queryKeys.event(eventId),
@@ -117,6 +134,7 @@ export default function EventGalleryPage() {
   const items = useQuery({
     queryKey: queryKeys.galleryItems(eventId, {
       q: query.trim() || undefined,
+      bib: bibQuery.trim() || undefined,
       collectionId: collectionFilter === "all" ? undefined : collectionFilter,
       hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
       hasFace: faceFilter === "all" ? undefined : faceFilter === "with",
@@ -128,6 +146,7 @@ export default function EventGalleryPage() {
         {
           query: {
             q: query.trim() || undefined,
+            bib: bibQuery.trim() || undefined,
             collectionId:
               collectionFilter === "all" ? undefined : collectionFilter,
             hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
@@ -140,11 +159,14 @@ export default function EventGalleryPage() {
   })
 
   const rows = items.data?.data ?? []
+  const displayedRows = faceMatches ? faceMatches.items : rows
   const pagination = items.data?.meta.pagination
-  const selectedItem = rows.find((item) => item.id === selectedItemId) ?? null
-  const deleteItem = rows.find((item) => item.id === deleteItemId)
+  const selectedItem =
+    displayedRows.find((item) => item.id === selectedItemId) ?? null
+  const deleteItem = displayedRows.find((item) => item.id === deleteItemId)
   const hasFilters =
     Boolean(query.trim()) ||
+    Boolean(bibQuery.trim()) ||
     collectionFilter !== "all" ||
     bibFilter !== "all" ||
     faceFilter !== "all"
@@ -183,7 +205,7 @@ export default function EventGalleryPage() {
   function selectPage() {
     const next = new Map(selectedItems)
     let capped = false
-    for (const item of rows) {
+    for (const item of displayedRows) {
       if (next.has(item.id)) continue
       if (next.size >= MAX_MOVE_ITEMS) {
         capped = true
@@ -199,7 +221,7 @@ export default function EventGalleryPage() {
 
   function deselectPage() {
     const next = new Map(selectedItems)
-    for (const item of rows) next.delete(item.id)
+    for (const item of displayedRows) next.delete(item.id)
     setSelectedItems(next)
   }
 
@@ -274,6 +296,15 @@ export default function EventGalleryPage() {
         map.delete(deleteItemId)
         return map
       })
+      setFaceMatches((current) =>
+        current
+          ? {
+              ...current,
+              items: current.items.filter((item) => item.id !== deleteItemId),
+              matchCount: Math.max(0, current.matchCount - 1),
+            }
+          : current
+      )
       if (selectedItemId === deleteItemId) setSelectedItemId(null)
       toast.success("Photo removed")
       invalidate()
@@ -341,118 +372,172 @@ export default function EventGalleryPage() {
           </Alert>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{collectionItems.length} collections</Badge>
-          <Badge variant="outline">{rows.length} on this page</Badge>
-          <div className="ml-auto flex flex-wrap gap-2">
-            <Button
-              variant={collectionFilter === "all" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setCollectionFilter("all")}
-            >
-              All photos
-            </Button>
-            <Button
-              variant={collectionFilter === "none" ? "secondary" : "ghost"}
-              size="sm"
-              onClick={() => setCollectionFilter("none")}
-            >
-              No collection
-            </Button>
-            {collectionItems.map((collection) => (
+        <section
+          aria-label="Gallery filters"
+          className="rounded-xl border bg-card"
+        >
+          <div className="flex flex-col gap-2 border-b px-3 py-2.5 lg:flex-row lg:items-center">
+            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              Collections
+            </span>
+            <div className="flex flex-1 flex-wrap items-center gap-1.5">
               <Button
-                key={collection.id}
-                variant={
-                  collectionFilter === collection.id ? "secondary" : "ghost"
-                }
+                type="button"
+                variant={collectionFilter === "all" ? "secondary" : "ghost"}
                 size="sm"
-                onClick={() => setCollectionFilter(collection.id)}
+                onClick={() => setCollectionFilter("all")}
+                aria-pressed={collectionFilter === "all"}
               >
-                {collection.name}
+                All photos
               </Button>
-            ))}
+              <Button
+                type="button"
+                variant={collectionFilter === "none" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setCollectionFilter("none")}
+                aria-pressed={collectionFilter === "none"}
+              >
+                No collection
+              </Button>
+              {collectionItems.map((collection) => (
+                <Button
+                  key={collection.id}
+                  type="button"
+                  variant={
+                    collectionFilter === collection.id ? "secondary" : "ghost"
+                  }
+                  size="sm"
+                  onClick={() => setCollectionFilter(collection.id)}
+                  aria-pressed={collectionFilter === collection.id}
+                >
+                  {collection.name}
+                </Button>
+              ))}
+            </div>
+            <p className="text-xs whitespace-nowrap text-muted-foreground lg:ml-auto">
+              {collectionItems.length}{" "}
+              {collectionItems.length === 1 ? "collection" : "collections"}
+              {" · "}
+              {faceMatches
+                ? `${formatNumber(faceMatches.matchCount)} face matches`
+                : `${rows.length} on this page`}
+            </p>
           </div>
-        </div>
 
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1 xl:max-w-sm">
-            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(changeEvent) => setQuery(changeEvent.target.value)}
-              placeholder="Search photos"
-              className="pl-8"
-              aria-label="Search photos"
-            />
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Select
-              items={bibPresenceItems}
-              value={bibFilter}
-              onValueChange={(value) => {
-                if (typeof value === "string") setBibFilter(value)
-              }}
-            >
-              <SelectTrigger className="w-[140px]" aria-label="Filter by bib">
-                <SelectValue>
-                  {(value) =>
-                    bibPresenceItems.find((item) => item.value === value)
-                      ?.label ?? "Any bib"
+          <div className="flex flex-col gap-2 p-3 lg:flex-row lg:items-center">
+            <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:max-w-xl">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(changeEvent) => setQuery(changeEvent.target.value)}
+                  placeholder="Search filename"
+                  className="pl-8"
+                  aria-label="Search by filename"
+                />
+              </div>
+              <div className="relative">
+                <Hash className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={bibQuery}
+                  onChange={(changeEvent) =>
+                    setBibQuery(changeEvent.target.value)
                   }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {bibPresenceItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select
-              items={facePresenceItems}
-              value={faceFilter}
-              onValueChange={(value) => {
-                if (typeof value === "string") setFaceFilter(value)
-              }}
-            >
-              <SelectTrigger className="w-[150px]" aria-label="Filter by face">
-                <SelectValue>
-                  {(value) =>
-                    facePresenceItems.find((item) => item.value === value)
-                      ?.label ?? "Any faces"
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {facePresenceItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {canManage && (rows.length > 0 || selectionMode) ? (
-              <Button
-                variant={selectionMode ? "secondary" : "outline"}
-                size="sm"
-                onClick={toggleSelectionMode}
-                aria-pressed={selectionMode}
+                  placeholder="Bib number or text"
+                  className="pl-8"
+                  aria-label="Search by bib"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+              <Select
+                items={bibPresenceItems}
+                value={bibFilter}
+                onValueChange={(value) => {
+                  if (typeof value === "string") setBibFilter(value)
+                }}
               >
-                <CheckSquare aria-hidden="true" />
-                {selectionMode ? "Cancel" : "Select"}
+                <SelectTrigger className="w-[140px]" aria-label="Filter by bib">
+                  <SelectValue>
+                    {(value) =>
+                      bibPresenceItems.find((item) => item.value === value)
+                        ?.label ?? "Any bib"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {bibPresenceItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
+                items={facePresenceItems}
+                value={faceFilter}
+                onValueChange={(value) => {
+                  if (typeof value === "string") setFaceFilter(value)
+                }}
+              >
+                <SelectTrigger
+                  className="w-[150px]"
+                  aria-label="Filter by face"
+                >
+                  <SelectValue>
+                    {(value) =>
+                      facePresenceItems.find((item) => item.value === value)
+                        ?.label ?? "Any faces"
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {facePresenceItems.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="hidden h-8 w-px bg-border lg:block" />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setFaceSearchOpen(true)}
+              >
+                <ScanFace aria-hidden="true" />
+                Find by face
               </Button>
-            ) : null}
+              {canManage && (displayedRows.length > 0 || selectionMode) ? (
+                <Button
+                  type="button"
+                  variant={selectionMode ? "secondary" : "outline"}
+                  onClick={toggleSelectionMode}
+                  aria-pressed={selectionMode}
+                >
+                  <CheckSquare aria-hidden="true" />
+                  {selectionMode ? "Cancel" : "Select"}
+                </Button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        </section>
+
+        {faceMatches ? (
+          <FaceSearchResultsBar
+            matchCount={faceMatches.matchCount}
+            onSearchAgain={() => setFaceSearchOpen(true)}
+            onClear={() => setFaceMatches(null)}
+          />
+        ) : null}
 
         {selectionMode ? (
           <GallerySelectionBar
             selectedCount={selectedItems.size}
             pageSelectedCount={
-              rows.filter((item) => selectedItems.has(item.id)).length
+              displayedRows.filter((item) => selectedItems.has(item.id)).length
             }
-            pageCount={rows.length}
+            pageCount={displayedRows.length}
             onMove={openMoveForSelected}
             onSelectPage={selectPage}
             onDeselectPage={deselectPage}
@@ -461,7 +546,7 @@ export default function EventGalleryPage() {
           />
         ) : null}
 
-        {items.isPending ? (
+        {items.isPending && !faceMatches ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {Array.from({ length: 8 }, (_, index) => (
               <Skeleton
@@ -472,7 +557,26 @@ export default function EventGalleryPage() {
           </div>
         ) : null}
 
-        {!items.isPending && rows.length === 0 ? (
+        {faceMatches && displayedRows.length === 0 ? (
+          <EmptyState
+            icon={ScanFace}
+            title="No photos match this face"
+            description="Try a clearer, front-facing selfie, or show all photos again."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button onClick={() => setFaceSearchOpen(true)}>
+                  <ScanFace aria-hidden="true" />
+                  Try another selfie
+                </Button>
+                <Button variant="outline" onClick={() => setFaceMatches(null)}>
+                  Show all photos
+                </Button>
+              </div>
+            }
+          />
+        ) : null}
+
+        {!faceMatches && !items.isPending && rows.length === 0 ? (
           <EmptyState
             icon={Images}
             title={
@@ -480,7 +584,7 @@ export default function EventGalleryPage() {
             }
             description={
               hasFilters
-                ? "Try another collection, bib or face filter, or search term."
+                ? "Try another collection, bib filter, or search term."
                 : "Upload the first photos for this event."
             }
             action={
@@ -489,6 +593,7 @@ export default function EventGalleryPage() {
                   variant="outline"
                   onClick={() => {
                     setQuery("")
+                    setBibQuery("")
                     setCollectionFilter("all")
                     setBibFilter("all")
                     setFaceFilter("all")
@@ -509,9 +614,9 @@ export default function EventGalleryPage() {
           />
         ) : null}
 
-        {rows.length > 0 ? (
+        {displayedRows.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {rows.map((item) => (
+            {displayedRows.map((item) => (
               <GalleryTile
                 key={item.id}
                 item={item}
@@ -527,41 +632,51 @@ export default function EventGalleryPage() {
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {cursorHistory.length > 0
-              ? `Page ${cursorHistory.length + 1}`
-              : "Page 1"}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={previousPage}
-              disabled={cursorHistory.length === 0}
-            >
-              Previous
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={nextPage}
-              disabled={!pagination?.hasMore}
-            >
-              Next
-            </Button>
+        {faceMatches ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">
+              {cursorHistory.length > 0
+                ? `Page ${cursorHistory.length + 1}`
+                : "Page 1"}
+            </p>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={previousPage}
+                disabled={cursorHistory.length === 0}
+              >
+                Previous
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={nextPage}
+                disabled={!pagination?.hasMore}
+              >
+                Next
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
 
         <GalleryLightbox
           item={selectedItem}
-          items={rows}
+          items={displayedRows}
           onNavigate={setSelectedItemId}
           onClose={() => setSelectedItemId(null)}
           onDownloadOriginal={openOriginal}
           canManage={canManage}
           onMove={openMoveFromLightbox}
         />
+
+        {faceSearchOpen ? (
+          <FaceSearchDialog
+            eventId={eventId}
+            onClose={() => setFaceSearchOpen(false)}
+            onResults={(result) => setFaceMatches(result)}
+          />
+        ) : null}
 
         <MoveToCollectionDialog
           eventId={eventId}
