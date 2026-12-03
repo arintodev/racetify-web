@@ -142,6 +142,14 @@ type OrganizationOverviewDTO = {
     members: number
     registrations: number
     revenue: number
+    photos: { published: number; processing: number }
+    faceEnrollments: { active: number; processing: number; failed: number }
+    jobHealth: {
+      pending: number
+      processing: number
+      failed: number
+      completedLast24h: number
+    }
   }
   upcomingEvents: EventSummaryDTO[]
   recentActivity: AuditLogSummaryDTO[]

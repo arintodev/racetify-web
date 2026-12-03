@@ -2,7 +2,7 @@
 
 import { type Schemas } from "@workspace/api-client"
 import { useQuery } from "@tanstack/react-query"
-import { CalendarDays, Users, Wallet } from "lucide-react"
+import { CalendarDays, Images, ScanFace, Users, Wallet } from "lucide-react"
 import { useParams } from "next/navigation"
 import * as React from "react"
 
@@ -26,7 +26,12 @@ import { StatCard } from "@/components/stat-card"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
-import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format"
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+} from "@/lib/format"
 import { eventStatuses, organizationStatuses } from "@/lib/status"
 
 export default function AdminTenantSnapshotPage() {
@@ -45,8 +50,8 @@ export default function AdminTenantSnapshotPage() {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-10 w-64" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className="h-28 w-full rounded-xl" />
           ))}
         </div>
@@ -85,7 +90,7 @@ export default function AdminTenantSnapshotPage() {
           }
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Members"
             value={formatNumber(data.usage.members)}
@@ -109,6 +114,18 @@ export default function AdminTenantSnapshotPage() {
             value={formatCurrency(data.usage.revenue)}
             hint="Paid orders"
             icon={Wallet}
+          />
+          <StatCard
+            label="Gallery photos"
+            value={formatNumber(data.usage.galleryPhotos)}
+            hint="Published photos in this tenant"
+            icon={Images}
+          />
+          <StatCard
+            label="Face enrollments"
+            value={formatNumber(data.usage.faceEnrollments.active)}
+            hint={`${formatNumber(data.usage.faceEnrollments.processing)} processing · ${formatNumber(data.usage.faceEnrollments.failed)} failed`}
+            icon={ScanFace}
           />
         </div>
 
@@ -155,7 +172,9 @@ export default function AdminTenantSnapshotPage() {
         <Card>
           <CardHeader>
             <CardTitle>Recent activity</CardTitle>
-            <CardDescription>Latest audit events for this tenant.</CardDescription>
+            <CardDescription>
+              Latest audit events for this tenant.
+            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
             {data.recentActivity.map((row) => (

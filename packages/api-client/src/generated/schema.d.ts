@@ -151,6 +151,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/jobs/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["job_type_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -433,6 +449,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["suspend_user"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}/system-roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["replace_user_system_roles"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3011,6 +3043,19 @@ export interface components {
             resourceId?: string | null;
             resourceType: string;
         };
+        /**
+         * @description Image row for the admin enrollment detail view. Named apart from the organizer-facing
+         *     `identity::face_enrollment::FaceEnrollmentImageDto` so both keep distinct OpenAPI schemas.
+         */
+        AdminFaceEnrollmentImageDto: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            purgedAt?: string | null;
+            status: string;
+        };
         AdminJobDetailDto: {
             /** Format: int32 */
             attempts: number;
@@ -3023,6 +3068,8 @@ export interface components {
             error?: components["schemas"]["AdminJobErrorDto"] | null;
             /** Format: uuid */
             id: string;
+            /** @description Outbox payload with sensitive values masked (see `masking::mask_sensitive`). */
+            payload: unknown;
             payloadKeys: string[];
             scope: components["schemas"]["AdminJobScopeDto"];
             /** Format: date-time */
@@ -3055,6 +3102,19 @@ export interface components {
             eventId?: string | null;
             /** Format: uuid */
             orgId?: string | null;
+        };
+        AdminJobTypeStatsDto: {
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            processing: number;
+            /** Format: int64 */
+            total: number;
+            type: string;
         };
         AdminOrganizationRefDto: {
             /** Format: date-time */
@@ -3106,6 +3166,7 @@ export interface components {
             phone?: string | null;
             sessions: components["schemas"]["AdminUserSessionDto"][];
             status: string;
+            systemRoles: components["schemas"]["AdminUserSystemRoleDto"][];
         };
         AdminUserRowDto: {
             /** Format: date-time */
@@ -3118,6 +3179,7 @@ export interface components {
             memberships: components["schemas"]["UserMembershipDto"][];
             name: string;
             status: string;
+            systemRoles: components["schemas"]["AdminUserSystemRoleDto"][];
         };
         AdminUserSessionDto: {
             /** Format: date-time */
@@ -3131,6 +3193,12 @@ export interface components {
             /** Format: date-time */
             lastSeenAt: string;
             userAgent: string;
+        };
+        AdminUserSystemRoleDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
         };
         AssignBibRequest: {
             bibName?: string | null;
@@ -3646,6 +3714,8 @@ export interface components {
             /** Format: int64 */
             photos: number;
             /** Format: int64 */
+            photosProcessing: number;
+            /** Format: int64 */
             races: number;
             /** Format: int64 */
             registrations: number;
@@ -3701,9 +3771,10 @@ export interface components {
             consentedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+            failureReason?: string | null;
             /** Format: uuid */
             id: string;
-            images: components["schemas"]["FaceEnrollmentImageDto"][];
+            images: components["schemas"]["AdminFaceEnrollmentImageDto"][];
             organization?: components["schemas"]["AdminRefDto"] | null;
             /** Format: date-time */
             revokedAt?: string | null;
@@ -3740,8 +3811,18 @@ export interface components {
         FaceEnrollmentImageDto: {
             /** Format: date-time */
             createdAt: string;
+            error?: string | null;
             /** Format: uuid */
             id: string;
+            mimeType?: string | null;
+            /** @description Short-lived presigned URL for the uploaded image; `None` once the image is purged. */
+            previewUrl?: string | null;
+            /** Format: date-time */
+            processedAt?: string | null;
+            /** Format: date-time */
+            purgedAt?: string | null;
+            /** Format: int64 */
+            size: number;
             status: string;
         };
         FaceEnrollmentImagePreviewDto: {
@@ -3771,12 +3852,21 @@ export interface components {
             consentedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
+            failureReason?: string | null;
             /** Format: uuid */
             id: string;
             organization?: components["schemas"]["AdminRefDto"] | null;
             scope: string;
             status: string;
             user?: components["schemas"]["FaceEnrollmentUserDto"] | null;
+        };
+        FaceEnrollmentStatsDto: {
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            processing: number;
         };
         FaceEnrollmentUserDto: {
             email: string;
@@ -3878,7 +3968,11 @@ export interface components {
         };
         GalleryItemDto: {
             bibs: components["schemas"]["GalleryBibDto"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+             *     file carries no usable timestamp.
+             */
             capturedAt: string;
             collection?: components["schemas"]["CollectionRefDto"] | null;
             /** Format: uuid */
@@ -3905,7 +3999,11 @@ export interface components {
             /** Format: int64 */
             bibCount: number;
             bibs: components["schemas"]["GalleryBibSummaryDto"][];
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+             *     file carries no usable timestamp.
+             */
             capturedAt: string;
             collection?: components["schemas"]["CollectionRefDto"] | null;
             /** Format: uuid */
@@ -4358,16 +4456,43 @@ export interface components {
             payment?: components["schemas"]["OrderPaymentSummaryDto"] | null;
             refundStatus?: string | null;
         };
+        OrgFaceEnrollmentStatsDto: {
+            /** Format: int64 */
+            active: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            processing: number;
+        };
+        OrgJobHealthDto: {
+            /** Format: int64 */
+            completedLast24h: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            pending: number;
+            /** Format: int64 */
+            processing: number;
+        };
         OrgOverviewDto: {
             recentActivity: components["schemas"]["AuditSummaryDto"][];
             stats: components["schemas"]["OrgStatsDto"];
             upcomingEvents: components["schemas"]["EventSummaryDto"][];
         };
+        OrgPhotoStatsDto: {
+            /** Format: int64 */
+            processing: number;
+            /** Format: int64 */
+            published: number;
+        };
         OrgStatsDto: {
             /** Format: int64 */
             events: number;
+            faceEnrollments: components["schemas"]["OrgFaceEnrollmentStatsDto"];
+            jobHealth: components["schemas"]["OrgJobHealthDto"];
             /** Format: int64 */
             members: number;
+            photos: components["schemas"]["OrgPhotoStatsDto"];
             /** Format: int64 */
             registrations: number;
             /** Format: int64 */
@@ -4575,6 +4700,9 @@ export interface components {
         PlatformStatsDto: {
             /** Format: int64 */
             events: number;
+            faceEnrollments: components["schemas"]["FaceEnrollmentStatsDto"];
+            /** Format: int64 */
+            galleryPhotos: number;
             /** Format: int64 */
             organizations: number;
             /** Format: int64 */
@@ -4720,7 +4848,11 @@ export interface components {
             slug: string;
         };
         PublicGalleryItemDto: {
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+             *     file carries no usable timestamp.
+             */
             capturedAt: string;
             collection: components["schemas"]["PublicGalleryCollectionRefDto"];
             /** Format: int32 */
@@ -5198,6 +5330,10 @@ export interface components {
         ReplacePermissionsRequest: {
             permissions: string[];
         };
+        ReplaceUserSystemRolesRequest: {
+            /** @description Required on purpose: a missing key must not silently clear all grants. */
+            roleIds: string[];
+        };
         ResendVerificationRequest: {
             email?: string | null;
         };
@@ -5376,6 +5512,9 @@ export interface components {
         TenantUsageDto: {
             /** Format: int64 */
             events: number;
+            faceEnrollments: components["schemas"]["FaceEnrollmentStatsDto"];
+            /** Format: int64 */
+            galleryPhotos: number;
             /** Format: int64 */
             members: number;
             /** Format: int64 */
@@ -6073,6 +6212,26 @@ export interface operations {
             };
         };
     };
+    job_type_stats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Job counts by type */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminJobTypeStatsDto"][];
+                };
+            };
+        };
+    };
     get_job: {
         parameters: {
             query?: never;
@@ -6592,6 +6751,54 @@ export interface operations {
         responses: {
             /** @description Suspended user */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    replace_user_system_roles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReplaceUserSystemRolesRequest"];
+            };
+        };
+        responses: {
+            /** @description User system roles replaced */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserDetailDto"];
+                };
+            };
+            /** @description User not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description last_superadmin or user_deleted */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description role_not_found or role_not_system */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -69,6 +69,8 @@ export const queryKeys = {
   adminPermissions: () => ["admin", "permissions"] as const,
   adminJobs: (params?: ListKeyParams) =>
     ["admin", "jobs", params ?? {}] as const,
+  adminJobStats: (params?: ListKeyParams) =>
+    ["admin", "jobs", "stats", params ?? {}] as const,
   adminAudit: (params?: ListKeyParams) =>
     ["admin", "audit", params ?? {}] as const,
   publicEvent: (slug: string) => ["public", "event", slug] as const,

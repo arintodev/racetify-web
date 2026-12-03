@@ -149,6 +149,20 @@ paths:
       responses:
         '200':
           description: Job table
+  /v1/admin/jobs/stats:
+    get:
+      tags:
+      - admin
+      operationId: job_type_stats
+      responses:
+        '200':
+          description: Job counts by type
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminJobTypeStatsDto'
   /v1/admin/jobs/{jobId}:
     get:
       tags:
@@ -517,6 +531,38 @@ paths:
       responses:
         '200':
           description: Suspended user
+  /v1/admin/users/{userId}/system-roles:
+    put:
+      tags:
+      - admin
+      operationId: replace_user_system_roles
+      parameters:
+      - name: userId
+        in: path
+        description: User ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceUserSystemRolesRequest'
+        required: true
+      responses:
+        '200':
+          description: User system roles replaced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminUserDetailDto'
+        '404':
+          description: User not found
+        '409':
+          description: last_superadmin or user_deleted
+        '422':
+          description: role_not_found or role_not_system
   /v1/admin/webhooks:
     get:
       tags:
@@ -5674,6 +5720,29 @@ components:
           format: uuid
         resourceType:
           type: string
+    AdminFaceEnrollmentImageDto:
+      type: object
+      description: |-
+        Image row for the admin enrollment detail view. Named apart from the organizer-facing
+        `identity::face_enrollment::FaceEnrollmentImageDto` so both keep distinct OpenAPI schemas.
+      required:
+      - id
+      - status
+      - createdAt
+      properties:
+        createdAt:
+          type: string
+          format: date-time
+        id:
+          type: string
+          format: uuid
+        purgedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        status:
+          type: string
     AdminJobDetailDto:
       type: object
       required:
@@ -5685,6 +5754,7 @@ components:
       - createdAt
       - availableAt
       - payloadKeys
+      - payload
       properties:
         attempts:
           type: integer
@@ -5707,6 +5777,8 @@ components:
         id:
           type: string
           format: uuid
+        payload:
+          description: Outbox payload with sensitive values masked (see `masking::mask_sensitive`).
         payloadKeys:
           type: array
           items:
@@ -5784,6 +5856,33 @@ components:
           - string
           - 'null'
           format: uuid
+    AdminJobTypeStatsDto:
+      type: object
+      required:
+      - type
+      - pending
+      - processing
+      - completed
+      - failed
+      - total
+      properties:
+        completed:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
+        processing:
+          type: integer
+          format: int64
+        total:
+          type: integer
+          format: int64
+        type:
+          type: string
     AdminOrganizationRefDto:
       type: object
       required:
@@ -5877,6 +5976,7 @@ components:
       - status
       - createdAt
       - memberships
+      - systemRoles
       - emailVerified
       - sessions
       properties:
@@ -5915,6 +6015,10 @@ components:
             $ref: '#/components/schemas/AdminUserSessionDto'
         status:
           type: string
+        systemRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserSystemRoleDto'
     AdminUserRowDto:
       type: object
       required:
@@ -5924,6 +6028,7 @@ components:
       - status
       - createdAt
       - memberships
+      - systemRoles
       properties:
         createdAt:
           type: string
@@ -5946,6 +6051,10 @@ components:
           type: string
         status:
           type: string
+        systemRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/AdminUserSystemRoleDto'
     AdminUserSessionDto:
       type: object
       required:
@@ -5975,6 +6084,20 @@ components:
           type: string
           format: date-time
         userAgent:
+          type: string
+    AdminUserSystemRoleDto:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
           type: string
     AssignBibRequest:
       type: object
@@ -7255,6 +7378,7 @@ components:
       - confirmedRegistrations
       - revenue
       - photos
+      - photosProcessing
       - certificates
       - races
       - team
@@ -7269,6 +7393,9 @@ components:
           type: integer
           format: int64
         photos:
+          type: integer
+          format: int64
+        photosProcessing:
           type: integer
           format: int64
         races:
@@ -7405,13 +7532,17 @@ components:
         createdAt:
           type: string
           format: date-time
+        failureReason:
+          type:
+          - string
+          - 'null'
         id:
           type: string
           format: uuid
         images:
           type: array
           items:
-            $ref: '#/components/schemas/FaceEnrollmentImageDto'
+            $ref: '#/components/schemas/AdminFaceEnrollmentImageDto'
         organization:
           oneOf:
           - $ref: '#/components/schemas/AdminRefDto'
@@ -7502,14 +7633,41 @@ components:
       required:
       - id
       - status
+      - size
       - createdAt
       properties:
         createdAt:
           type: string
           format: date-time
+        error:
+          type:
+          - string
+          - 'null'
         id:
           type: string
           format: uuid
+        mimeType:
+          type:
+          - string
+          - 'null'
+        previewUrl:
+          type:
+          - string
+          - 'null'
+          description: Short-lived presigned URL for the uploaded image; `None` once the image is purged.
+        processedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        purgedAt:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        size:
+          type: integer
+          format: int64
         status:
           type: string
     FaceEnrollmentImagePreviewDto:
@@ -7579,6 +7737,10 @@ components:
         createdAt:
           type: string
           format: date-time
+        failureReason:
+          type:
+          - string
+          - 'null'
         id:
           type: string
           format: uuid
@@ -7594,6 +7756,22 @@ components:
           oneOf:
           - $ref: '#/components/schemas/FaceEnrollmentUserDto'
           - type: 'null'
+    FaceEnrollmentStatsDto:
+      type: object
+      required:
+      - active
+      - processing
+      - failed
+      properties:
+        active:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        processing:
+          type: integer
+          format: int64
     FaceEnrollmentUserDto:
       type: object
       required:
@@ -7854,6 +8032,9 @@ components:
         capturedAt:
           type: string
           format: date-time
+          description: |-
+            Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+            file carries no usable timestamp.
         collection:
           oneOf:
           - $ref: '#/components/schemas/CollectionRefDto'
@@ -7927,6 +8108,9 @@ components:
         capturedAt:
           type: string
           format: date-time
+          description: |-
+            Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+            file carries no usable timestamp.
         collection:
           oneOf:
           - $ref: '#/components/schemas/CollectionRefDto'
@@ -8972,6 +9156,42 @@ components:
           type:
           - string
           - 'null'
+    OrgFaceEnrollmentStatsDto:
+      type: object
+      required:
+      - active
+      - processing
+      - failed
+      properties:
+        active:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        processing:
+          type: integer
+          format: int64
+    OrgJobHealthDto:
+      type: object
+      required:
+      - pending
+      - processing
+      - failed
+      - completedLast24h
+      properties:
+        completedLast24h:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
+        processing:
+          type: integer
+          format: int64
     OrgOverviewDto:
       type: object
       required:
@@ -8989,6 +9209,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/EventSummaryDto'
+    OrgPhotoStatsDto:
+      type: object
+      required:
+      - published
+      - processing
+      properties:
+        processing:
+          type: integer
+          format: int64
+        published:
+          type: integer
+          format: int64
     OrgStatsDto:
       type: object
       required:
@@ -8996,13 +9228,22 @@ components:
       - members
       - registrations
       - revenue
+      - photos
+      - faceEnrollments
+      - jobHealth
       properties:
         events:
           type: integer
           format: int64
+        faceEnrollments:
+          $ref: '#/components/schemas/OrgFaceEnrollmentStatsDto'
+        jobHealth:
+          $ref: '#/components/schemas/OrgJobHealthDto'
         members:
           type: integer
           format: int64
+        photos:
+          $ref: '#/components/schemas/OrgPhotoStatsDto'
         registrations:
           type: integer
           format: int64
@@ -9543,8 +9784,15 @@ components:
       - events
       - registrations
       - revenue
+      - galleryPhotos
+      - faceEnrollments
       properties:
         events:
+          type: integer
+          format: int64
+        faceEnrollments:
+          $ref: '#/components/schemas/FaceEnrollmentStatsDto'
+        galleryPhotos:
           type: integer
           format: int64
         organizations:
@@ -9907,6 +10155,9 @@ components:
         capturedAt:
           type: string
           format: date-time
+          description: |-
+            Photo capture time from EXIF (`DateTimeOriginal`), falling back to the upload time when the
+            file carries no usable timestamp.
         collection:
           $ref: '#/components/schemas/PublicGalleryCollectionRefDto'
         height:
@@ -10922,6 +11173,17 @@ components:
           type: array
           items:
             type: string
+    ReplaceUserSystemRolesRequest:
+      type: object
+      required:
+      - roleIds
+      properties:
+        roleIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: 'Required on purpose: a missing key must not silently clear all grants.'
     ResendVerificationRequest:
       type: object
       properties:
@@ -11363,8 +11625,15 @@ components:
       - events
       - registrations
       - revenue
+      - galleryPhotos
+      - faceEnrollments
       properties:
         events:
+          type: integer
+          format: int64
+        faceEnrollments:
+          $ref: '#/components/schemas/FaceEnrollmentStatsDto'
+        galleryPhotos:
           type: integer
           format: int64
         members:

@@ -170,7 +170,7 @@ export default function EventOverviewPage() {
         <StatCard
           label="Photos"
           value={formatNumber(stats?.photos ?? 0)}
-          hint={`${formatNumber(stats?.certificates ?? 0)} certificates`}
+          hint={`${formatNumber(stats?.photosProcessing ?? 0)} processing`}
           icon={Images}
         />
       </div>

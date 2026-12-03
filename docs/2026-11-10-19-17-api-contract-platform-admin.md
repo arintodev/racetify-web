@@ -86,6 +86,7 @@ private gallery content, or order details by default.
 | `POST` | `/v1/admin/users/{userId}/suspend` | `system:users:manage` | Suspend a user |
 | `POST` | `/v1/admin/users/{userId}/activate` | `system:users:manage` | Activate a user |
 | `POST` | `/v1/admin/users/{userId}/sessions/revoke` | `system:users:manage` | Revoke all user sessions |
+| `PUT` | `/v1/admin/users/{userId}/system-roles` | `system:users:manage` | Replace the user's system-role grants |
 
 ### Roles and permissions
 
@@ -123,6 +124,7 @@ private gallery content, or order details by default.
 | `GET` | `/v1/admin/webhooks/{webhookId}/deliveries` | `system:webhooks:view` | Delivery attempts |
 | `GET` | `/v1/admin/webhooks/{webhookId}/deliveries/{deliveryId}` | `system:webhooks:view` | Redacted delivery payload |
 | `GET` | `/v1/admin/jobs` | `system:jobs:view` | Job table |
+| `GET` | `/v1/admin/jobs/stats` | `system:jobs:view` | Job counts by type and status |
 | `GET` | `/v1/admin/jobs/{jobId}` | `system:jobs:view` | Job detail |
 | `POST` | `/v1/admin/jobs/{jobId}/retry` | `system:jobs:retry` | Retry a failed job |
 | `GET` | `/v1/admin/audit-logs` | `system:audit:view` | Global audit log |
@@ -158,7 +160,7 @@ The admin screens remain read-mostly, matching the demo route map.
 | Parameter | Type | Notes |
 | --- | --- | --- |
 | `q` | string | User name or email |
-| `status` | `pending, active, rejected, deleted` | Repeatable |
+| `status` | `pending, processing, active, failed, deleted` | Repeatable |
 | `scope` | `user, org` | Enrollment ownership |
 | `orgId` | UUID | Organization-owned enrollments |
 
@@ -215,6 +217,8 @@ type PlatformOverviewDTO = {
     events: number
     registrations: number
     revenue: number
+    galleryPhotos: number
+    faceEnrollments: { active: number; processing: number; failed: number }
   }
   growth: Array<{ date: string; organizations: number; users: number; revenue: number }>
   recentOrganizations: Array<{
@@ -244,8 +248,9 @@ type TenantSnapshotDTO = {
     members: number
     events: number
     registrations: number
-    storageBytes: number
     revenue: number
+    galleryPhotos: number
+    faceEnrollments: { active: number; processing: number; failed: number }
   }
   events: Array<{
     id: string
@@ -274,6 +279,7 @@ type AdminUserRowDTO = {
   status: "active" | "suspended" | "deleted"
   lastLoginAt: string | null
   createdAt: string
+  systemRoles: Array<{ id: string; name: string; slug: string }>
   memberships: Array<{
     orgId: string
     orgName: string
@@ -295,6 +301,10 @@ type AdminUserDetailDTO = AdminUserRowDTO & {
     expiresAt: string
     current: boolean
   }>
+}
+
+type ReplaceUserSystemRolesRequest = {
+  roleIds: string[]
 }
 
 type SystemRoleDTO = {
@@ -322,9 +332,22 @@ type FaceEnrollmentRowDTO = {
   user: { id: string; name: string; email: string } | null
   organization: { id: string; name: string } | null
   scope: "user" | "org"
-  status: "pending" | "active" | "rejected" | "deleted"
+  status: "pending" | "processing" | "active" | "failed" | "deleted"
+  failureReason: string | null
   consentedAt: string | null
   createdAt: string
+}
+
+type FaceEnrollmentDetailDTO = FaceEnrollmentRowDTO & {
+  failureReason: string | null
+  revokedAt: string | null
+  updatedAt: string
+  images: Array<{
+    id: string
+    status: "pending" | "processed" | "failed"
+    createdAt: string
+    purgedAt: string | null
+  }>
 }
 
 type StorageProviderDTO = {
@@ -388,6 +411,22 @@ type AdminJobRowDTO = {
   startedAt: string | null
   completedAt: string | null
 }
+
+type AdminJobDetailDTO = AdminJobRowDTO & {
+  availableAt: string
+  payloadKeys: string[]
+  /** Full outbox payload with sensitive keys masked (e.g. to, token, secret). */
+  payload: Record<string, unknown>
+}
+
+type AdminJobTypeStatsDTO = {
+  type: string
+  pending: number
+  processing: number
+  completed: number
+  failed: number
+  total: number
+}
 ```
 
 Admin DTOs deliberately omit storage object keys, webhook secrets, provider configuration, raw
@@ -410,6 +449,12 @@ provider payloads, face embeddings, and Qdrant point IDs.
 - Suspending a user revokes all sessions immediately and prevents login.
 - Activating restores login. Deleted users are not reactivated through this endpoint.
 - Revoking sessions requires a reason and is audited.
+- System roles are granted directly through `PUT /admin/users/{userId}/system-roles`
+  (`system:users:manage`). The request replaces the user's system-role set; only
+  `scope = 'system'` roles are accepted, and the last active superadmin cannot lose the
+  `system:superadmin` role.
+- Role grants are visible to admin authorization on the next request. The user's own session
+  permissions may take up to the 60-second session-cache TTL to reflect the change.
 - User detail may show memberships and session metadata. It does not include participant PII from
   tenant events.
 
@@ -424,8 +469,13 @@ provider payloads, face embeddings, and Qdrant point IDs.
 
 ### Face enrollments
 
-- Read-only in v1. The admin can view status, scope, consent date, and a short-lived image preview.
-- Image preview URLs expire in 5 minutes and are audited. There is no download action.
+- Read-only in v1. The admin can view status, scope, consent date, failure reason, and a
+  short-lived image preview.
+- Source images of active enrollments are retained for preview. Source images of **failed**
+  enrollments are also retained so an administrator can inspect what was rejected; revoking or
+  deleting an enrollment purges them. Image preview URLs expire in 5 minutes and are audited.
+- Purged images return `410 enrollment_image_purged`; the detail DTO reports `purgedAt`.
+- There is no download action.
 - No review, approve, or reject actions exist, matching the route map.
 - Enrollment images and embeddings are never returned as raw data.
 
@@ -448,8 +498,10 @@ provider payloads, face embeddings, and Qdrant point IDs.
 - Retry is allowed only for `failed` jobs whose type is configured as retryable. Otherwise
   `409 job_not_retryable`.
 - Retry is idempotent per job attempt and audited.
-- Job payloads and errors are sanitized; they never contain tokens, passwords, raw provider
-  responses, or participant PII.
+- The outbox has a real `processing` state: a claimed row is visible as `processing` while its
+  handler runs. Abandoned claims are returned to the queue after a 30-minute lease.
+- Job detail returns the outbox payload with sensitive values masked (`to`, `token`, `secret`,
+  `password`, `authorization`, `apiKey`, `signature`, and variants) as `[redacted]`.
 - The platform audit log is read-only and searchable by actor, tenant, action, resource, and date.
 - Audit metadata is redacted at write time.
 
@@ -538,4 +590,4 @@ UI rules:
 | 3 | Face enrollment review | Out of scope; consent/retention policy first | Later |
 | 4 | Tenant impersonation | **Not supported**; use audited support access if ever required | Never silently |
 | 5 | Session metadata visibility | Show IP/agent to `system:users:view`, mask in exported reports | Admin implementation |
-| 6 | Job payload visibility | Summary only; full payload requires a separate audited permission | Admin implementation |
+| 6 | Job payload visibility | Resolved: full payload is shown to `system:jobs:view` with sensitive keys masked | Done |

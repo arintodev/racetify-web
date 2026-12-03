@@ -1,6 +1,6 @@
 "use client"
 
-import { type Schemas } from "@workspace/api-client"
+import { ApiError, type Schemas } from "@workspace/api-client"
 import { useQuery } from "@tanstack/react-query"
 import { Eye, ScanFace, Search } from "lucide-react"
 import * as React from "react"
@@ -40,26 +40,39 @@ import {
 } from "@workspace/ui/components/table"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
 import { formatDateTime } from "@/lib/format"
+import { faceEnrollmentStatuses } from "@/lib/status"
 
 type EnrollmentRow = Schemas["FaceEnrollmentRowDto"]
 
 const statusItems = [
   { value: "all", label: "All statuses" },
   { value: "pending", label: "Pending" },
+  { value: "processing", label: "Processing" },
   { value: "active", label: "Active" },
-  { value: "rejected", label: "Rejected" },
+  { value: "failed", label: "Failed" },
   { value: "deleted", label: "Deleted" },
 ]
+
+function EnrollmentStatusBadge({ status }: { status: string }) {
+  const config = faceEnrollmentStatuses[status]
+  if (!config) return <Badge variant="outline">{status}</Badge>
+  return <StatusBadge label={config.label} tone={config.tone} />
+}
 
 export default function AdminFaceEnrollmentsPage() {
   const [query, setQuery] = React.useState("")
   const [status, setStatus] = React.useState("all")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
   const [detailId, setDetailId] = React.useState<string | null>(null)
 
   const enrollments = useQuery({
@@ -101,8 +114,12 @@ export default function AdminFaceEnrollmentsPage() {
         Schemas["FaceEnrollmentImagePreviewDto"]
       >(`/v1/admin/face-enrollments/${detailId}/images/${imageId}`)
       window.open(preview.url, "_blank", "noopener,noreferrer")
-    } catch {
-      toast.error("Could not load the enrollment image")
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError && error.status === 410
+          ? "This image was purged."
+          : "Could not load the enrollment image"
+      )
     }
   }
 
@@ -121,7 +138,7 @@ export default function AdminFaceEnrollmentsPage() {
               value={query}
               onChange={(changeEvent) => {
                 setQuery(changeEvent.target.value)
-                setCursor(undefined)
+                pager.reset()
               }}
               placeholder="Search subject or organization"
               className="pl-8"
@@ -134,7 +151,7 @@ export default function AdminFaceEnrollmentsPage() {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setStatus(value)
-                setCursor(undefined)
+                pager.reset()
               }
             }}
           >
@@ -181,6 +198,7 @@ export default function AdminFaceEnrollmentsPage() {
                   <TableHead>Subject</TableHead>
                   <TableHead>Organization</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Error</TableHead>
                   <TableHead>Consented</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -201,16 +219,21 @@ export default function AdminFaceEnrollmentsPage() {
                     </TableCell>
                     <TableCell>{row.organization?.name ?? "—"}</TableCell>
                     <TableCell>
-                      <StatusBadge
-                        label={row.status}
-                        tone={
-                          row.status === "active"
-                            ? "success"
-                            : row.status === "rejected"
-                              ? "destructive"
-                              : "warning"
-                        }
-                      />
+                      <EnrollmentStatusBadge status={row.status} />
+                    </TableCell>
+                    <TableCell className="max-w-56 text-xs text-muted-foreground">
+                      {row.failureReason ? (
+                        <span
+                          className="line-clamp-2 break-words text-destructive"
+                          title={row.failureReason}
+                        >
+                          {row.failureReason}
+                        </span>
+                      ) : row.status === "failed" ? (
+                        "No reason recorded"
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {row.consentedAt ? formatDateTime(row.consentedAt) : "—"}
@@ -232,16 +255,13 @@ export default function AdminFaceEnrollmentsPage() {
           </div>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
 
         <Sheet
           open={Boolean(detailId)}
@@ -259,7 +279,7 @@ export default function AdminFaceEnrollmentsPage() {
               {detail.data ? (
                 <>
                   <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline">{detail.data.status}</Badge>
+                    <EnrollmentStatusBadge status={detail.data.status} />
                     <Badge variant="outline">{detail.data.scope}</Badge>
                     {detail.data.organization ? (
                       <Badge variant="outline">
@@ -285,6 +305,16 @@ export default function AdminFaceEnrollmentsPage() {
                       </p>
                     </div>
                   </div>
+                  {detail.data.status === "failed" ||
+                  detail.data.failureReason ? (
+                    <div>
+                      <p className="text-xs text-muted-foreground">Error</p>
+                      <div className="mt-1 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs">
+                        {detail.data.failureReason ??
+                          "No failure reason was recorded."}
+                      </div>
+                    </div>
+                  ) : null}
                   <div className="space-y-2">
                     <p className="text-sm font-medium">Images</p>
                     {detail.data.images.map((image) => (
@@ -296,9 +326,15 @@ export default function AdminFaceEnrollmentsPage() {
                           {image.id}
                         </span>
                         <Badge variant="outline">{image.status}</Badge>
+                        {image.purgedAt ? (
+                          <Badge variant="secondary">
+                            Purged {formatDateTime(image.purgedAt)}
+                          </Badge>
+                        ) : null}
                         <Button
                           variant="ghost"
                           size="sm"
+                          disabled={Boolean(image.purgedAt)}
                           onClick={() => void previewImage(image.id)}
                         >
                           <Eye />

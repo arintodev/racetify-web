@@ -31,6 +31,10 @@ import {
 } from "@workspace/ui/components/table"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
@@ -41,7 +45,8 @@ type AuditDetail = Schemas["AdminAuditDetailDto"]
 
 export default function AdminAuditLogsPage() {
   const [query, setQuery] = React.useState("")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const logs = useQuery({
@@ -82,7 +87,7 @@ export default function AdminAuditLogsPage() {
             value={query}
             onChange={(changeEvent) => {
               setQuery(changeEvent.target.value)
-              setCursor(undefined)
+              pager.reset()
             }}
             placeholder="Search action or resource"
             className="pl-8"
@@ -247,16 +252,13 @@ export default function AdminAuditLogsPage() {
           </SheetContent>
         </Sheet>
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
       </div>
     </RequirePermission>
   )

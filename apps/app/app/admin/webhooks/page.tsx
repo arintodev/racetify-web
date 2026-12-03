@@ -32,6 +32,10 @@ import {
 } from "@workspace/ui/components/table"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
@@ -49,7 +53,8 @@ const statusItems = [
 export default function AdminWebhooksPage() {
   const [query, setQuery] = React.useState("")
   const [status, setStatus] = React.useState("all")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
 
   const webhooks = useQuery({
     queryKey: ["admin", "webhooks", { q: query.trim(), status, cursor }],
@@ -82,7 +87,7 @@ export default function AdminWebhooksPage() {
               value={query}
               onChange={(changeEvent) => {
                 setQuery(changeEvent.target.value)
-                setCursor(undefined)
+                pager.reset()
               }}
               placeholder="Search URL or organization"
               className="pl-8"
@@ -95,7 +100,7 @@ export default function AdminWebhooksPage() {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setStatus(value)
-                setCursor(undefined)
+                pager.reset()
               }
             }}
           >
@@ -207,16 +212,13 @@ export default function AdminWebhooksPage() {
           </div>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
       </div>
     </RequirePermission>
   )

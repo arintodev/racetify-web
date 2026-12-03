@@ -4,7 +4,15 @@ import { queryKeys, type Schemas } from "@workspace/api-client"
 import { useQuery } from "@tanstack/react-query"
 import Link from "next/link"
 import { useParams } from "next/navigation"
-import { Building2, CalendarDays, Users, Wallet } from "lucide-react"
+import {
+  Building2,
+  CalendarDays,
+  Images,
+  ListChecks,
+  ScanFace,
+  Users,
+  Wallet,
+} from "lucide-react"
 
 import {
   Alert,
@@ -26,7 +34,12 @@ import { StatCard } from "@/components/stat-card"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
-import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/format"
+import {
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatNumber,
+} from "@/lib/format"
 import { eventStatuses } from "@/lib/status"
 
 export default function OrganizationOverviewPage() {
@@ -36,9 +49,7 @@ export default function OrganizationOverviewPage() {
   const organization = useQuery({
     queryKey: queryKeys.org(orgId),
     queryFn: () =>
-      getBrowserApi().request<Schemas["OrganizationDto"]>(
-        `/v1/orgs/${orgId}`
-      ),
+      getBrowserApi().request<Schemas["OrganizationDto"]>(`/v1/orgs/${orgId}`),
   })
 
   const overview = useQuery({
@@ -54,7 +65,7 @@ export default function OrganizationOverviewPage() {
       <div className="flex flex-col gap-4">
         <Skeleton className="h-10 w-64" />
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
+          {Array.from({ length: 7 }, (_, index) => (
             <Skeleton key={index} className="h-28 w-full rounded-xl" />
           ))}
         </div>
@@ -124,13 +135,33 @@ export default function OrganizationOverviewPage() {
             hint="Paid orders"
             icon={Wallet}
           />
+          <StatCard
+            label="Photos"
+            value={formatNumber(stats.photos.published)}
+            hint={`${formatNumber(stats.photos.processing)} processing`}
+            icon={Images}
+          />
+          <StatCard
+            label="Face enrollments"
+            value={formatNumber(stats.faceEnrollments.active)}
+            hint={`${formatNumber(stats.faceEnrollments.processing)} processing · ${formatNumber(stats.faceEnrollments.failed)} failed`}
+            icon={ScanFace}
+          />
+          <StatCard
+            label="Jobs"
+            value={formatNumber(stats.jobHealth.pending)}
+            hint={`${formatNumber(stats.jobHealth.processing)} processing · ${formatNumber(stats.jobHealth.failed)} failed`}
+            icon={ListChecks}
+          />
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
               <CardTitle>Upcoming events</CardTitle>
-              <CardDescription>Events managed by this organization.</CardDescription>
+              <CardDescription>
+                Events managed by this organization.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {overview.data.upcomingEvents.map((event) => {
@@ -156,9 +187,7 @@ export default function OrganizationOverviewPage() {
                 )
               })}
               {overview.data.upcomingEvents.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No events yet.
-                </p>
+                <p className="text-sm text-muted-foreground">No events yet.</p>
               ) : null}
             </CardContent>
           </Card>
@@ -166,7 +195,9 @@ export default function OrganizationOverviewPage() {
           <Card>
             <CardHeader>
               <CardTitle>Recent activity</CardTitle>
-              <CardDescription>Latest organization audit events.</CardDescription>
+              <CardDescription>
+                Latest organization audit events.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {overview.data.recentActivity.map((row) => (

@@ -157,6 +157,7 @@ type EventOverviewDTO = {
     confirmedRegistrations: number
     revenue: number
     photos: number
+    photosProcessing: number
     certificates: number
     races: number
     team: number

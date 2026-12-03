@@ -31,6 +31,9 @@ Confirmed decisions:
 4. **Immediate purge.** Enrollment images are deleted as soon as the face service finishes
    processing them, whether processing succeeded or terminally failed. There is no image-retention
    window and no manual review of source images.
+   *(Superseded 2026-12-03: successful images are retained for preview, and terminally failed
+   images are now retained so administrators can inspect them. Revoking/deleting an enrollment
+   still purges. See `racetify-api/docs/2026-12-03-07-58-admin-observability-outbox-processing.md`.)*
 
 Deferred: authorization-code/PKCE delegated apps, self-enrollment, public face search, admin
 review/approve/reject actions, third-party IdP federation.
@@ -73,7 +76,7 @@ review/approve/reject actions, third-party IdP federation.
 | D5 | Tokens carry `(client_id, org_id, scopes)` and no user. | Client-credential actions are audited as the client, not as an impersonated user. |
 | D6 | Consent is organizer-attested and mandatory per enrollment. | Legal approved attested consent for this server-to-server use case. Every enrollment stores the attestation: method, policy version, timestamp, attesting organizer reference, jurisdiction, and an evidence hash. Missing evidence → `422 face_enrollment_consent_required`. |
 | D7 | Enrollment ownership evolves: `user_id` for self-enrollment, `org_id` for org-managed enrollment, plus `subject_user_id` for the data subject. | The current XOR `user_id`/`org_id` cannot express "org owns the enrollment, user is the subject". v1 always creates org-managed rows with `subject_user_id` set. |
-| D8 | Source images are purged immediately after the face service call; metadata and Qdrant refs remain. | Minimizes biometric data at rest. Admin previews work only while an image is still pending processing; after purge the preview returns `410 enrollment_image_purged`. |
+| D8 | Source images are retained after processing: active images for preview, failed images for admin inspection. Revocation/deletion purges. | Protects biometric data at rest for successful enrollments while giving admins enough evidence to diagnose failures. Superseded decision 4 above on 2026-12-03. |
 | D9 | The face service enrollment call lives behind a trait and returns embeddings; Racetify owns Qdrant writes and deletes. | The face contract stays swappable while point IDs, collection names, and idempotent retries stay under our control. Stubs keep the metadata API shippable. |
 | D10 | Client secrets and tokens are stored as hashes; secrets are shown once. | Prevents credential disclosure from DB reads or logs. |
 

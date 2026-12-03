@@ -38,6 +38,10 @@ import {
 } from "@workspace/ui/components/table"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
@@ -57,7 +61,8 @@ const statusItems = [
 export default function AdminUsersPage() {
   const [query, setQuery] = React.useState("")
   const [status, setStatus] = React.useState("all")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
 
   const users = useQuery({
     queryKey: queryKeys.adminUsers({
@@ -94,7 +99,7 @@ export default function AdminUsersPage() {
               value={query}
               onChange={(changeEvent) => {
                 setQuery(changeEvent.target.value)
-                setCursor(undefined)
+                pager.reset()
               }}
               placeholder="Search name or email"
               className="pl-8"
@@ -107,7 +112,7 @@ export default function AdminUsersPage() {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setStatus(value)
-                setCursor(undefined)
+                pager.reset()
               }
             }}
           >
@@ -155,6 +160,7 @@ export default function AdminUsersPage() {
                 <TableRow>
                   <TableHead>User</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>System roles</TableHead>
                   <TableHead>Memberships</TableHead>
                   <TableHead>Last login</TableHead>
                   <TableHead>Created</TableHead>
@@ -182,6 +188,28 @@ export default function AdminUsersPage() {
                         ) : (
                           row.status
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {row.systemRoles.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">
+                              None
+                            </span>
+                          ) : (
+                            row.systemRoles.map((role) => (
+                              <Badge
+                                key={role.id}
+                                variant={
+                                  role.slug === "system:superadmin"
+                                    ? "secondary"
+                                    : "outline"
+                                }
+                              >
+                                {role.name}
+                              </Badge>
+                            ))
+                          )}
+                        </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
@@ -241,16 +269,13 @@ export default function AdminUsersPage() {
           </div>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
       </div>
     </RequirePermission>
   )

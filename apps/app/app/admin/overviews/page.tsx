@@ -2,7 +2,14 @@
 
 import { queryKeys, type Schemas } from "@workspace/api-client"
 import { useQuery } from "@tanstack/react-query"
-import { Building2, CalendarDays, Users, Wallet } from "lucide-react"
+import {
+  Building2,
+  CalendarDays,
+  Images,
+  ScanFace,
+  Users,
+  Wallet,
+} from "lucide-react"
 import Link from "next/link"
 
 import {
@@ -42,8 +49,8 @@ export default function AdminOverviewsPage() {
     return (
       <div className="flex flex-col gap-4">
         <Skeleton className="h-10 w-64" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }, (_, index) => (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, index) => (
             <Skeleton key={index} className="h-28 w-full rounded-xl" />
           ))}
         </div>
@@ -85,7 +92,7 @@ export default function AdminOverviewsPage() {
           }
         />
 
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <StatCard
             label="Organizations"
             value={formatNumber(stats.organizations)}
@@ -109,6 +116,18 @@ export default function AdminOverviewsPage() {
             value={formatCurrency(stats.revenue)}
             hint="Across all tenants"
             icon={Wallet}
+          />
+          <StatCard
+            label="Gallery photos"
+            value={formatNumber(stats.galleryPhotos)}
+            hint="Published photos across all tenants"
+            icon={Images}
+          />
+          <StatCard
+            label="Face enrollments"
+            value={formatNumber(stats.faceEnrollments.active)}
+            hint={`${formatNumber(stats.faceEnrollments.processing)} processing · ${formatNumber(stats.faceEnrollments.failed)} failed`}
+            icon={ScanFace}
           />
         </div>
 

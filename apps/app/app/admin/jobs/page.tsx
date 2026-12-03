@@ -14,6 +14,13 @@ import {
 import { Badge } from "@workspace/ui/components/badge"
 import { Button } from "@workspace/ui/components/button"
 import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card"
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -38,25 +45,40 @@ import {
 } from "@workspace/ui/components/table"
 
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
+import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
-import { formatDateTime } from "@/lib/format"
+import { formatDateTime, formatNumber } from "@/lib/format"
+import { jobStatuses } from "@/lib/status"
 
 type JobRow = Schemas["AdminJobRowDto"]
 type JobDetail = Schemas["AdminJobDetailDto"]
+type JobTypeStats = Schemas["AdminJobTypeStatsDto"]
 
 const statusItems = [
   { value: "all", label: "All statuses" },
   { value: "pending", label: "Pending" },
+  { value: "processing", label: "Processing" },
   { value: "completed", label: "Completed" },
   { value: "failed", label: "Failed" },
 ]
 
+function JobStatusBadge({ status }: { status: string }) {
+  const config = jobStatuses[status]
+  if (!config) return <Badge variant="outline">{status}</Badge>
+  return <StatusBadge label={config.label} tone={config.tone} />
+}
+
 export default function AdminJobsPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = React.useState("all")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const jobs = useQuery({
@@ -79,8 +101,15 @@ export default function AdminJobsPage() {
     retry: false,
   })
 
+  const typeStats = useQuery({
+    queryKey: queryKeys.adminJobStats(),
+    queryFn: () =>
+      getBrowserApi().request<JobTypeStats[]>("/v1/admin/jobs/stats"),
+  })
+
   const rows = jobs.data?.data ?? []
   const pagination = jobs.data?.meta.pagination
+  const typeRows = typeStats.data ?? []
   const job = detail.data
 
   async function retry(jobId: string) {
@@ -103,6 +132,75 @@ export default function AdminJobsPage() {
           description="Outbox events and background work across the platform."
         />
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Jobs by type</CardTitle>
+            <CardDescription>
+              Outbox volume grouped by event type.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {typeStats.isPending ? (
+              <Skeleton className="h-32 w-full rounded-xl" />
+            ) : null}
+            {typeStats.isError ? (
+              <Alert variant="destructive">
+                <AlertTitle>Could not load job stats</AlertTitle>
+                <AlertDescription>
+                  Check your administrator access and connection.
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {!typeStats.isPending &&
+            !typeStats.isError &&
+            typeRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No jobs have been recorded yet.
+              </p>
+            ) : null}
+            {typeRows.length > 0 ? (
+              <div className="overflow-x-auto rounded-xl border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Type</TableHead>
+                      <TableHead className="text-right">Pending</TableHead>
+                      <TableHead className="text-right">Processing</TableHead>
+                      <TableHead className="text-right">Completed</TableHead>
+                      <TableHead className="text-right">Failed</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {typeRows.map((row) => (
+                      <TableRow key={row.type}>
+                        <TableCell className="font-mono text-xs">
+                          {row.type}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.pending)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.processing)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.completed)}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {formatNumber(row.failed)}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">
+                          {formatNumber(row.total)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
         <div className="flex flex-wrap items-center gap-3">
           <Select
             items={statusItems}
@@ -110,7 +208,7 @@ export default function AdminJobsPage() {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setStatus(value)
-                setCursor(undefined)
+                pager.reset()
               }
             }}
           >
@@ -172,7 +270,7 @@ export default function AdminJobsPage() {
                       <p className="text-xs text-muted-foreground">{row.id}</p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">{row.status}</Badge>
+                      <JobStatusBadge status={row.status} />
                     </TableCell>
                     <TableCell className="tabular-nums">
                       {row.attempts}
@@ -242,14 +340,9 @@ export default function AdminJobsPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <p className="text-xs text-muted-foreground">Status</p>
-                    <Badge
-                      className="mt-1"
-                      variant={
-                        job.status === "failed" ? "destructive" : "outline"
-                      }
-                    >
-                      {job.status}
-                    </Badge>
+                    <div className="mt-1">
+                      <JobStatusBadge status={job.status} />
+                    </div>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Attempts</p>
@@ -302,22 +395,12 @@ export default function AdminJobsPage() {
                 ) : null}
 
                 <div>
-                  <p className="text-xs text-muted-foreground">Payload keys</p>
-                  {job.payloadKeys.length > 0 ? (
-                    <div className="mt-1 flex flex-wrap gap-1.5">
-                      {job.payloadKeys.map((key) => (
-                        <Badge key={key} variant="secondary">
-                          {key}
-                        </Badge>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      No payload keys.
-                    </p>
-                  )}
+                  <p className="text-xs text-muted-foreground">Payload</p>
+                  <pre className="mt-1 max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 text-xs">
+                    {JSON.stringify(job.payload, null, 2)}
+                  </pre>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    Payload values are not exposed by the admin API.
+                    Sensitive keys are masked.
                   </p>
                 </div>
 
@@ -337,16 +420,13 @@ export default function AdminJobsPage() {
           </SheetContent>
         </Sheet>
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
       </div>
     </RequirePermission>
   )

@@ -2,7 +2,15 @@
 
 import { queryKeys, type Schemas } from "@workspace/api-client"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { Building2, Eye, MoreHorizontal, Plus, Search, Trash2, UserCog } from "lucide-react"
+import {
+  Building2,
+  Eye,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Trash2,
+  UserCog,
+} from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 import { toast } from "sonner"
@@ -49,6 +57,10 @@ import {
 import { ChangeOwnerDialog } from "@/components/admin/change-owner-dialog"
 import { CreateOrganizationDialog } from "@/components/admin/create-organization-dialog"
 import { EmptyState } from "@/components/empty-state"
+import {
+  CursorPagination,
+  useCursorPagination,
+} from "@/components/cursor-pagination"
 import { PageHeader } from "@/components/page-header"
 import { StatusBadge } from "@/components/status-badge"
 import { getBrowserApi } from "@/lib/api/browser"
@@ -72,7 +84,8 @@ export default function AdminOrganizationsPage() {
   const queryClient = useQueryClient()
   const [query, setQuery] = React.useState("")
   const [status, setStatus] = React.useState("all")
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
+  const pager = useCursorPagination()
+  const cursor = pager.cursor
   const [createOpen, setCreateOpen] = React.useState(false)
   const [action, setAction] = React.useState<{
     type: "suspend" | "activate"
@@ -105,15 +118,13 @@ export default function AdminOrganizationsPage() {
   const rows = organizations.data?.data ?? []
   const pagination = organizations.data?.meta.pagination
 
-  function handleCreated(
-    response: Schemas["CreateOrganizationResponseDto"]
-  ) {
+  function handleCreated(response: Schemas["CreateOrganizationResponseDto"]) {
     toast.success("Organization created", {
       description: response.ownerInvited
         ? "It is pending activation. The owner was invited by email."
         : "It is pending activation. The owner can sign in now.",
     })
-    setCursor(undefined)
+    pager.reset()
     void queryClient.invalidateQueries({ queryKey: ["admin", "orgs"] })
     void queryClient.invalidateQueries({ queryKey: ["workspaces"] })
   }
@@ -126,7 +137,9 @@ export default function AdminOrganizationsPage() {
         { method: "POST" }
       )
       toast.success(
-        action.type === "suspend" ? "Organization suspended" : "Organization activated"
+        action.type === "suspend"
+          ? "Organization suspended"
+          : "Organization activated"
       )
       void queryClient.invalidateQueries({ queryKey: ["admin", "orgs"] })
     } catch {
@@ -185,7 +198,7 @@ export default function AdminOrganizationsPage() {
               value={query}
               onChange={(changeEvent) => {
                 setQuery(changeEvent.target.value)
-                setCursor(undefined)
+                pager.reset()
               }}
               placeholder="Search name or slug"
               className="pl-8"
@@ -198,7 +211,7 @@ export default function AdminOrganizationsPage() {
             onValueChange={(value) => {
               if (typeof value === "string") {
                 setStatus(value)
-                setCursor(undefined)
+                pager.reset()
               }
             }}
           >
@@ -358,16 +371,13 @@ export default function AdminOrganizationsPage() {
           </div>
         ) : null}
 
-        <div className="flex justify-end">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setCursor(pagination?.nextCursor ?? undefined)}
-            disabled={!pagination?.hasMore}
-          >
-            Next
-          </Button>
-        </div>
+        <CursorPagination
+          page={pager.page}
+          hasMore={Boolean(pagination?.hasMore)}
+          canGoPrevious={pager.canGoPrevious}
+          onPrevious={pager.previous}
+          onNext={() => pager.next(pagination?.nextCursor)}
+        />
 
         <CreateOrganizationDialog
           open={createOpen}

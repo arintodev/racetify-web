@@ -1,5 +1,3 @@
-
-
 export type StatusTone =
   "neutral" | "info" | "success" | "warning" | "destructive"
 
@@ -91,7 +89,8 @@ export const webhookStatuses: Record<string, StatusConfig> = {
 
 export const faceEnrollmentStatuses: Record<string, StatusConfig> = {
   pending: { label: "Pending", tone: "warning" },
+  processing: { label: "Processing", tone: "info" },
   active: { label: "Active", tone: "success" },
-  rejected: { label: "Rejected", tone: "destructive" },
+  failed: { label: "Failed", tone: "destructive" },
   deleted: { label: "Deleted", tone: "neutral" },
 }
