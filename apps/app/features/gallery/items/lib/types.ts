@@ -15,3 +15,15 @@ export type BulkMoveResult = {
   updatedIds: string[]
   missingIds: string[]
 }
+
+export type BulkDeleteProgress = {
+  completed: number
+  total: number
+}
+
+export type BulkDeleteResult = {
+  /** Ids that are gone from this event: deleted now, or already deleted. */
+  deletedIds: string[]
+  /** Ids whose delete request failed; they are still in the gallery. */
+  failedIds: string[]
+}

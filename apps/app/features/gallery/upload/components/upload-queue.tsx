@@ -19,7 +19,8 @@ type UploadQueueProps = {
   onRetry: (clientId: string) => void
 }
 
-const ROW_HEIGHT = 88
+// Must match UploadQueueRow's fixed height so the virtualized list has no gaps.
+const ROW_HEIGHT = 72
 const VIRTUALIZE_AFTER = 40
 
 export function UploadQueue({

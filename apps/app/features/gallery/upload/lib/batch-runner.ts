@@ -64,13 +64,19 @@ export async function runUploadBatch(
 ): Promise<BatchRunResult> {
   const session = await createWithRetry(eventId, batch, items)
   if (!session) {
+    const error: UploadItemError = {
+      stage: "create",
+      message: "The upload batch could not be started.",
+      retryable: true,
+    }
     return {
       status: "failed",
       outcomes: items.map((item) => ({
         clientId: item.clientId,
-        status: "ready" as const,
+        status: "failed" as const,
+        error,
       })),
-      error: "The upload batch could not be started.",
+      error: error.message,
     }
   }
 
@@ -78,13 +84,19 @@ export async function runUploadBatch(
   // updates its own copy in `onBatchCreated`, so the runner must thread this id explicitly.
   const uploadId = session.id
   if (!uploadId) {
+    const error: UploadItemError = {
+      stage: "create",
+      message: "The upload server did not return a session id.",
+      retryable: true,
+    }
     return {
       status: "failed",
       outcomes: items.map((item) => ({
         clientId: item.clientId,
-        status: "ready" as const,
+        status: "failed" as const,
+        error,
       })),
-      error: "The upload server did not return a session id.",
+      error: error.message,
     }
   }
 

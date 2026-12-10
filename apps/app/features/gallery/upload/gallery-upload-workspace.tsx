@@ -61,13 +61,13 @@ export function GalleryUploadWorkspace({ eventId }: { eventId: string }) {
     onLeave: workspace.stop,
   })
 
-  // If the selected collection was deleted in another tab, fall back to No collection.
+  // If the selected collection was deleted in another tab, require a new choice.
   React.useEffect(() => {
     if (!state.destinationId) return
     if (collections.isPending || !collections.data) return
     if (collections.data.some((item) => item.id === state.destinationId)) return
     setDestination(null)
-    toast.error("That collection no longer exists. Uploading without one.")
+    toast.error("That collection no longer exists. Choose another collection.")
   }, [
     state.destinationId,
     collections.isPending,
@@ -114,13 +114,17 @@ export function GalleryUploadWorkspace({ eventId }: { eventId: string }) {
   const searchActive = search.trim().length > 0
 
   function handlePhotos(event: React.ChangeEvent<HTMLInputElement>) {
-    workspace.addFiles(fromFileList(event.target.files))
+    const files = fromFileList(event.target.files)
     event.target.value = ""
+    if (!state.destinationId) return
+    workspace.addFiles(files)
   }
 
   function handleFolder(event: React.ChangeEvent<HTMLInputElement>) {
-    workspace.addFiles(fromFileList(event.target.files))
+    const files = fromFileList(event.target.files)
     event.target.value = ""
+    if (!state.destinationId) return
+    workspace.addFiles(files)
   }
 
   function handleRetryFailed() {
@@ -167,8 +171,14 @@ export function GalleryUploadWorkspace({ eventId }: { eventId: string }) {
     setSkippedOpen(false)
   }
 
-  const openFiles = () => photosInput.current?.click()
-  const openFolder = () => folderInput.current?.click()
+  const openFiles = () => {
+    if (!state.destinationId) return
+    photosInput.current?.click()
+  }
+  const openFolder = () => {
+    if (!state.destinationId) return
+    folderInput.current?.click()
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
@@ -211,6 +221,7 @@ export function GalleryUploadWorkspace({ eventId }: { eventId: string }) {
       </p>
 
       <UploadDestinationPicker
+        eventId={eventId}
         collections={collections.data}
         loading={collections.isPending}
         failed={collections.isError}
@@ -221,6 +232,7 @@ export function GalleryUploadWorkspace({ eventId }: { eventId: string }) {
 
       <UploadDropzone
         compact={totals.total > 0}
+        disabled={!state.destinationId}
         onFiles={workspace.addFiles}
         onOpenFiles={openFiles}
         onOpenFolder={openFolder}

@@ -44,12 +44,16 @@ import { Skeleton } from "@workspace/ui/components/skeleton"
 import { EmptyState } from "@/components/empty-state"
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox"
 import { PageHeader } from "@/components/page-header"
+import { CollectionCombobox } from "@/features/gallery/components/collection-combobox"
 import {
+  DeleteGalleryItemsDialog,
   GallerySelectionBar,
   GalleryTile,
   MAX_MOVE_ITEMS,
   MoveToCollectionDialog,
+  deleteGalleryItem,
   invalidateGalleryItemQueries,
+  type BulkDeleteResult,
   type BulkMoveResult,
   type MoveItemRef,
 } from "@/features/gallery/items"
@@ -108,6 +112,10 @@ export default function EventGalleryPage() {
   >(new Map())
   const [moveOpen, setMoveOpen] = React.useState(false)
   const [moveItems, setMoveItems] = React.useState<MoveItemRef[]>([])
+  const [deleteSelectionOpen, setDeleteSelectionOpen] = React.useState(false)
+  const [deleteSelectionItems, setDeleteSelectionItems] = React.useState<
+    MoveItemRef[]
+  >([])
 
   React.useEffect(() => {
     setCursor(undefined)
@@ -248,6 +256,41 @@ export default function EventGalleryPage() {
     openMoveForItems([...selectedItems.values()])
   }
 
+  function openDeleteForSelected() {
+    if (selectedItems.size === 0) return
+    setDeleteSelectionItems([...selectedItems.values()])
+    setDeleteSelectionOpen(true)
+  }
+
+  function handleDeleted(result: BulkDeleteResult) {
+    const deleted = new Set(result.deletedIds)
+    if (deleted.size === 0) return
+
+    const remaining = [...selectedItems.keys()].filter((id) => !deleted.has(id))
+    setSelectedItems((current) => {
+      const map = new Map(current)
+      for (const id of deleted) map.delete(id)
+      return map
+    })
+    if (selectionMode && remaining.length === 0) {
+      setSelectionMode(false)
+    }
+    if (selectedItemId && deleted.has(selectedItemId)) {
+      setSelectedItemId(null)
+    }
+    setFaceMatches((current) => {
+      if (!current) return current
+      const removedMatches = current.items.filter((item) =>
+        deleted.has(item.id)
+      ).length
+      return {
+        ...current,
+        items: current.items.filter((item) => !deleted.has(item.id)),
+        matchCount: Math.max(0, current.matchCount - removedMatches),
+      }
+    })
+  }
+
   function openMoveFromLightbox(item: GalleryItem) {
     setSelectedItemId(null)
     openMoveForItems([toMoveItemRef(item)])
@@ -287,10 +330,7 @@ export default function EventGalleryPage() {
   async function deleteItemConfirmed() {
     if (!deleteItemId) return
     try {
-      await getBrowserApi().request(
-        `/v1/events/${eventId}/gallery/items/${deleteItemId}`,
-        { method: "DELETE" }
-      )
+      await deleteGalleryItem(eventId, deleteItemId)
       setSelectedItems((current) => {
         const map = new Map(current)
         map.delete(deleteItemId)
@@ -377,42 +417,20 @@ export default function EventGalleryPage() {
           className="rounded-xl border bg-card"
         >
           <div className="flex flex-col gap-2 border-b px-3 py-2.5 lg:flex-row lg:items-center">
-            <span className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-              Collections
-            </span>
             <div className="flex flex-1 flex-wrap items-center gap-1.5">
-              <Button
-                type="button"
-                variant={collectionFilter === "all" ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setCollectionFilter("all")}
-                aria-pressed={collectionFilter === "all"}
-              >
-                All photos
-              </Button>
-              <Button
-                type="button"
-                variant={collectionFilter === "none" ? "secondary" : "ghost"}
-                size="sm"
-                onClick={() => setCollectionFilter("none")}
-                aria-pressed={collectionFilter === "none"}
-              >
-                No collection
-              </Button>
-              {collectionItems.map((collection) => (
-                <Button
-                  key={collection.id}
-                  type="button"
-                  variant={
-                    collectionFilter === collection.id ? "secondary" : "ghost"
-                  }
-                  size="sm"
-                  onClick={() => setCollectionFilter(collection.id)}
-                  aria-pressed={collectionFilter === collection.id}
-                >
-                  {collection.name}
-                </Button>
-              ))}
+              <CollectionCombobox
+                collections={collectionItems}
+                value={collectionFilter}
+                onChange={setCollectionFilter}
+                includeAll
+                includeNone
+                showDescription={false}
+                showCount={false}
+                placeholder="All photos"
+                searchPlaceholder="Search collections…"
+                ariaLabel="Filter by collection"
+                className="w-full sm:w-80"
+              />
             </div>
             <p className="text-xs whitespace-nowrap text-muted-foreground lg:ml-auto">
               {collectionItems.length}{" "}
@@ -539,6 +557,7 @@ export default function EventGalleryPage() {
             }
             pageCount={displayedRows.length}
             onMove={openMoveForSelected}
+            onDelete={openDeleteForSelected}
             onSelectPage={selectPage}
             onDeselectPage={deselectPage}
             onClear={clearSelection}
@@ -691,6 +710,17 @@ export default function EventGalleryPage() {
           collectionsError={collections.isError}
           onRetryCollections={() => void collections.refetch()}
           onMoved={handleMoved}
+        />
+
+        <DeleteGalleryItemsDialog
+          eventId={eventId}
+          open={deleteSelectionOpen}
+          onOpenChange={(open) => {
+            setDeleteSelectionOpen(open)
+            if (!open) setDeleteSelectionItems([])
+          }}
+          items={deleteSelectionItems}
+          onDeleted={handleDeleted}
         />
 
         <AlertDialog

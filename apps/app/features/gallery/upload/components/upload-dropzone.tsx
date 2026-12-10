@@ -11,6 +11,8 @@ import { fromDataTransfer, type SelectedFile } from "../lib/file-collection"
 
 type UploadDropzoneProps = {
   compact: boolean
+  disabled?: boolean
+  disabledMessage?: string
   onFiles: (files: SelectedFile[]) => void
   onOpenFiles: () => void
   onOpenFolder: () => void
@@ -18,10 +20,12 @@ type UploadDropzoneProps = {
 
 /**
  * Always-visible add surface. Clicking the dashed area opens the file picker; the buttons inside
- * are the keyboard and screen-reader path.
+ * are the keyboard and screen-reader path. Disabled until a destination collection is chosen.
  */
 export function UploadDropzone({
   compact,
+  disabled = false,
+  disabledMessage = "Select a collection to start uploading.",
   onFiles,
   onOpenFiles,
   onOpenFolder,
@@ -33,6 +37,7 @@ export function UploadDropzone({
     event.preventDefault()
     dragDepth.current = 0
     setDragging(false)
+    if (disabled) return
     try {
       const files = await fromDataTransfer(
         event.dataTransfer,
@@ -46,14 +51,18 @@ export function UploadDropzone({
 
   return (
     <div
-      onClick={onOpenFiles}
+      onClick={() => {
+        if (!disabled) onOpenFiles()
+      }}
       onDragEnter={(event) => {
         event.preventDefault()
+        if (disabled) return
         dragDepth.current += 1
         setDragging(true)
       }}
       onDragOver={(event) => {
         event.preventDefault()
+        if (disabled) return
         event.dataTransfer.dropEffect = "copy"
       }}
       onDragLeave={() => {
@@ -61,14 +70,15 @@ export function UploadDropzone({
         if (dragDepth.current === 0) setDragging(false)
       }}
       onDrop={(event) => void handleDrop(event)}
+      aria-disabled={disabled ? true : undefined}
       className={cn(
-        "flex cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed text-center transition-colors",
-        compact
-          ? "bg-background/95 px-4 py-5 backdrop-blur"
-          : "px-6 py-10",
-        dragging
-          ? "border-primary bg-primary/5"
-          : "border-border bg-muted/20 hover:border-primary/60"
+        "flex flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed text-center transition-colors",
+        compact ? "bg-background/95 px-4 py-5 backdrop-blur" : "px-6 py-10",
+        disabled
+          ? "cursor-not-allowed border-border bg-muted/20 opacity-60"
+          : dragging
+            ? "cursor-pointer border-primary bg-primary/5"
+            : "cursor-pointer border-border bg-muted/20 hover:border-primary/60"
       )}
     >
       <div className="flex size-11 items-center justify-center rounded-full bg-background text-muted-foreground ring-1 ring-border">
@@ -77,12 +87,14 @@ export function UploadDropzone({
 
       <div className="space-y-1">
         <p className="text-sm font-medium">
-          {dragging
-            ? "Drop photos or folders to add them"
-            : "Drag photos or folders here"}
+          {disabled
+            ? disabledMessage
+            : dragging
+              ? "Drop photos or folders to add them"
+              : "Drag photos or folders here"}
         </p>
         <p className="text-xs text-muted-foreground">
-          JPEG, PNG or WebP · 2400 px · EXIF kept
+          JPEG, PNG or WebP · 2100 px · EXIF kept
         </p>
       </div>
 
@@ -90,6 +102,7 @@ export function UploadDropzone({
         <Button
           type="button"
           size="sm"
+          disabled={disabled}
           onClick={(event) => {
             event.stopPropagation()
             onOpenFiles()
@@ -102,6 +115,7 @@ export function UploadDropzone({
           type="button"
           size="sm"
           variant="outline"
+          disabled={disabled}
           onClick={(event) => {
             event.stopPropagation()
             onOpenFolder()

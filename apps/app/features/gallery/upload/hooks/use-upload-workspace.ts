@@ -286,6 +286,8 @@ export function useUploadWorkspace(eventId: string): UploadWorkspace {
   const maybeStartBatch = React.useCallback(() => {
     const current = stateRef.current
     if (stopRequestedRef.current) return
+    // Uploads always belong to a collection; wait for the organizer to choose one.
+    if (!current.destinationId) return
     if (current.runner !== "idle" || runnerReservedRef.current) return
 
     const ids = nextBatchItemIds(

@@ -21,21 +21,16 @@ import {
   DialogTitle,
 } from "@workspace/ui/components/dialog"
 import { Label } from "@workspace/ui/components/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@workspace/ui/components/select"
 
+import {
+  CollectionCombobox,
+  NO_COLLECTION,
+} from "@/features/gallery/components/collection-combobox"
 import { formatNumber } from "@/lib/format"
 
 import { useMoveGalleryItems } from "../hooks/use-move-gallery-items"
 import { moveErrorMessage } from "../lib/move-errors"
 import type { BulkMoveResult, MoveDestination, MoveItemRef } from "../lib/types"
-
-const NO_COLLECTION = "none"
 
 type MoveToCollectionDialogProps = {
   eventId: string
@@ -80,19 +75,6 @@ export function MoveToCollectionDialog({
       setTarget(null)
     }
   }, [collections, collectionsLoading, target])
-
-  const selectItems = React.useMemo(
-    () => [
-      { value: NO_COLLECTION, label: "No collection" },
-      ...(collections ?? []).map((collection) => ({
-        value: collection.id,
-        label: collection.isPublic
-          ? collection.name
-          : `${collection.name} (private)`,
-      })),
-    ],
-    [collections]
-  )
 
   const selectedCollection =
     collections?.find((collection) => collection.id === target) ?? null
@@ -220,34 +202,18 @@ export function MoveToCollectionDialog({
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="move-target">Collection</Label>
-            <Select
-              items={selectItems}
-              value={target ?? undefined}
-              onValueChange={(value) => {
-                if (typeof value === "string") handleTargetChange(value)
-              }}
+            <CollectionCombobox
+              id="move-target"
+              collections={collections}
+              value={target}
+              onChange={handleTargetChange}
+              includeNone
+              placeholder="Choose a collection"
+              searchPlaceholder="Search collections…"
+              ariaLabel="Destination collection"
+              className="w-full"
               disabled={isMoving}
-            >
-              <SelectTrigger
-                id="move-target"
-                className="w-full"
-                aria-label="Destination collection"
-              >
-                <SelectValue placeholder="Choose a collection">
-                  {(value) =>
-                    selectItems.find((option) => option.value === value)
-                      ?.label ?? "Choose a collection"
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {selectItems.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            />
           </div>
 
           <p className="text-xs text-muted-foreground">{currentContext}</p>

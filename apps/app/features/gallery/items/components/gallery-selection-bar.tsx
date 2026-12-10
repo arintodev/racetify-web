@@ -1,6 +1,6 @@
 "use client"
 
-import { FolderInput } from "lucide-react"
+import { FolderInput, Trash2 } from "lucide-react"
 
 import { Button } from "@workspace/ui/components/button"
 
@@ -11,6 +11,7 @@ type GallerySelectionBarProps = {
   pageSelectedCount: number
   pageCount: number
   onMove: () => void
+  onDelete: () => void
   onSelectPage: () => void
   onDeselectPage: () => void
   onClear: () => void
@@ -22,6 +23,7 @@ export function GallerySelectionBar({
   pageSelectedCount,
   pageCount,
   onMove,
+  onDelete,
   onSelectPage,
   onDeselectPage,
   onClear,
@@ -72,6 +74,16 @@ export function GallerySelectionBar({
         >
           <FolderInput aria-hidden="true" />
           Move to collection…
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          onClick={onDelete}
+          disabled={selectedCount === 0}
+        >
+          <Trash2 aria-hidden="true" />
+          Delete…
         </Button>
         <Button type="button" size="sm" variant="outline" onClick={onDone}>
           Done
