@@ -14,6 +14,7 @@ import {
   ScanFace,
   Search,
   Upload,
+  X,
 } from "lucide-react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
@@ -99,14 +100,21 @@ export default function EventGalleryPage() {
   const canManage = useCan("event:gallery:manage")
   const queryClient = useQueryClient()
 
-  const [query, setQuery] = React.useState("")
-  const [bibQuery, setBibQuery] = React.useState("")
+  const [fileNameInput, setFileNameInput] = React.useState("")
+  const [bibInput, setBibInput] = React.useState("")
+  const [capturedRangeInput, setCapturedRangeInput] = React.useState<
+    DateTimeRangeValue | undefined
+  >(undefined)
+  // Filename, bib, and capture range only apply when the search button (or Enter) is used, so
+  // typing does not fire a request per keystroke. The selects below apply immediately.
+  const [appliedFilters, setAppliedFilters] = React.useState<{
+    fileName: string
+    bib: string
+    capturedRange: DateTimeRangeValue | undefined
+  }>({ fileName: "", bib: "", capturedRange: undefined })
   const [collectionFilter, setCollectionFilter] = React.useState("all")
   const [bibFilter, setBibFilter] = React.useState("all")
   const [faceFilter, setFaceFilter] = React.useState("all")
-  const [capturedRange, setCapturedRange] = React.useState<
-    DateTimeRangeValue | undefined
-  >(undefined)
   const [faceSearchOpen, setFaceSearchOpen] = React.useState(false)
   const [faceMatches, setFaceMatches] = React.useState<
     Schemas["FaceSearchResultDto"] | null
@@ -126,11 +134,11 @@ export default function EventGalleryPage() {
     MoveItemRef[]
   >([])
 
-  const capturedFrom = capturedRange?.from
-    ? localDateTimeToIso(capturedRange.from)
+  const capturedFrom = appliedFilters.capturedRange?.from
+    ? localDateTimeToIso(appliedFilters.capturedRange.from)
     : undefined
-  const capturedTo = capturedRange?.to
-    ? localDateTimeToIso(capturedRange.to, "end")
+  const capturedTo = appliedFilters.capturedRange?.to
+    ? localDateTimeToIso(appliedFilters.capturedRange.to, "end")
     : undefined
 
   React.useEffect(() => {
@@ -138,8 +146,8 @@ export default function EventGalleryPage() {
     setSelectedItems(new Map())
     setFaceMatches(null)
   }, [
-    query,
-    bibQuery,
+    appliedFilters.fileName,
+    appliedFilters.bib,
     collectionFilter,
     bibFilter,
     faceFilter,
@@ -163,8 +171,8 @@ export default function EventGalleryPage() {
 
   const items = useInfiniteQuery({
     queryKey: queryKeys.galleryItems(eventId, {
-      q: query.trim() || undefined,
-      bib: bibQuery.trim() || undefined,
+      q: appliedFilters.fileName || undefined,
+      bib: appliedFilters.bib || undefined,
       collectionId: collectionFilter === "all" ? undefined : collectionFilter,
       hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
       hasFace: faceFilter === "all" ? undefined : faceFilter === "with",
@@ -176,8 +184,8 @@ export default function EventGalleryPage() {
         `/v1/events/${eventId}/gallery/items`,
         {
           query: {
-            q: query.trim() || undefined,
-            bib: bibQuery.trim() || undefined,
+            q: appliedFilters.fileName || undefined,
+            bib: appliedFilters.bib || undefined,
             collectionId:
               collectionFilter === "all" ? undefined : collectionFilter,
             hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
@@ -211,12 +219,58 @@ export default function EventGalleryPage() {
     displayedRows.find((item) => item.id === selectedItemId) ?? null
   const deleteItem = displayedRows.find((item) => item.id === deleteItemId)
   const hasFilters =
-    Boolean(query.trim()) ||
-    Boolean(bibQuery.trim()) ||
+    Boolean(appliedFilters.fileName) ||
+    Boolean(appliedFilters.bib) ||
     collectionFilter !== "all" ||
     bibFilter !== "all" ||
     faceFilter !== "all" ||
     Boolean(capturedFrom || capturedTo)
+
+  function applyFilters(event?: React.FormEvent<HTMLFormElement>) {
+    event?.preventDefault()
+
+    const fileName = fileNameInput.trim()
+    const bib = bibInput.trim()
+    const range = capturedRangeInput
+    const sameRange =
+      appliedFilters.capturedRange?.from === range?.from &&
+      appliedFilters.capturedRange?.to === range?.to
+
+    if (
+      fileName === appliedFilters.fileName &&
+      bib === appliedFilters.bib &&
+      sameRange
+    ) {
+      void items.refetch()
+      return
+    }
+
+    setAppliedFilters({ fileName, bib, capturedRange: range })
+  }
+
+  function clearFileName() {
+    setFileNameInput("")
+    setAppliedFilters((current) =>
+      current.fileName ? { ...current, fileName: "" } : current
+    )
+  }
+
+  function clearBib() {
+    setBibInput("")
+    setAppliedFilters((current) =>
+      current.bib ? { ...current, bib: "" } : current
+    )
+  }
+
+  function resetFilters() {
+    setFileNameInput("")
+    setBibInput("")
+    setCapturedRangeInput(undefined)
+    setAppliedFilters({ fileName: "", bib: "", capturedRange: undefined })
+    setCollectionFilter("all")
+    setBibFilter("all")
+    setFaceFilter("all")
+  }
 
   function invalidate() {
     invalidateGalleryItemQueries(queryClient, eventId)
@@ -469,38 +523,74 @@ export default function EventGalleryPage() {
           </div>
 
           <div className="flex flex-col gap-2 p-3 lg:flex-row lg:items-center">
-            <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:max-w-xl">
-              <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={query}
-                  onChange={(changeEvent) => setQuery(changeEvent.target.value)}
-                  placeholder="Search filename"
-                  className="pl-8"
-                  aria-label="Search by filename"
-                />
+            <form
+              onSubmit={applyFilters}
+              className="flex flex-1 flex-wrap items-center gap-2"
+            >
+              <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:max-w-xl">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={fileNameInput}
+                    onChange={(changeEvent) =>
+                      setFileNameInput(changeEvent.target.value)
+                    }
+                    placeholder="Search filename"
+                    className="pr-9 pl-8"
+                    aria-label="Search by filename"
+                  />
+                  {fileNameInput ? (
+                    <button
+                      type="button"
+                      onClick={clearFileName}
+                      aria-label="Clear filename search"
+                      className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+                <div className="relative">
+                  <Hash className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={bibInput}
+                    onChange={(changeEvent) =>
+                      setBibInput(changeEvent.target.value)
+                    }
+                    placeholder="Bib number or text"
+                    className="pr-9 pl-8"
+                    aria-label="Search by bib"
+                  />
+                  {bibInput ? (
+                    <button
+                      type="button"
+                      onClick={clearBib}
+                      aria-label="Clear bib search"
+                      className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
               </div>
-              <div className="relative">
-                <Hash className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={bibQuery}
-                  onChange={(changeEvent) =>
-                    setBibQuery(changeEvent.target.value)
-                  }
-                  placeholder="Bib number or text"
-                  className="pl-8"
-                  aria-label="Search by bib"
-                />
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
               <DateTimeRangePicker
-                value={capturedRange}
-                onChange={setCapturedRange}
+                value={capturedRangeInput}
+                onChange={setCapturedRangeInput}
                 placeholder="Capture date & time"
                 aria-label="Filter by capture date and time"
-                className="w-[280px]"
+                className="w-full sm:w-[280px]"
               />
+              <Button
+                type="submit"
+                variant="outline"
+                size="icon"
+                aria-label="Apply filters"
+                title="Apply filters"
+              >
+                <Search aria-hidden="true" />
+              </Button>
+            </form>
+            <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
               <Select
                 items={bibPresenceItems}
                 value={bibFilter}
@@ -641,17 +731,7 @@ export default function EventGalleryPage() {
             }
             action={
               hasFilters ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setQuery("")
-                    setBibQuery("")
-                    setCollectionFilter("all")
-                    setBibFilter("all")
-                    setFaceFilter("all")
-                    setCapturedRange(undefined)
-                  }}
-                >
+                <Button variant="outline" onClick={resetFilters}>
                   Reset filters
                 </Button>
               ) : canUpload ? (

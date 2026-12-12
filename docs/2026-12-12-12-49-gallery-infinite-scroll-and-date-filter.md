@@ -37,8 +37,13 @@
 - Both ends are optional, so the API's one-sided ranges are reachable (a from time alone is
   disabled until a from date exists, and likewise for the to end). The filter is part of the query
   key, the reset-filters action, and the `hasFilters` empty-state copy.
+- Filename, bib, and the date-time range are drafts: they are sent only when the search icon
+  button (or Enter in either text field) is used, so typing no longer fires a request per
+  keystroke. Each text field has an X clear control; clearing a field also drops its applied
+  filter. The collection and bib/face presence selects still apply immediately.
 - The filter reads "Capture date & time" and filters on `capturedAt` (EXIF time, falling back to
   upload time), matching the API's documented `capturedFrom` / `capturedTo` parameters.
+- Thumbnail captions show the original filename instead of the first detected bib.
 
 ## 3. Back to top
 
@@ -58,6 +63,7 @@ Added:
 Modified:
 
 - `apps/app/app/(organizer)/events/[eventId]/gallery/page.tsx`
+- `apps/app/features/gallery/items/components/gallery-tile.tsx`
 - `apps/app/features/gallery/items/components/gallery-selection-bar.tsx`
 - `apps/app/lib/format.ts`
 
@@ -69,8 +75,9 @@ Modified:
 - Prettier check on changed files — passes.
 - Not performed: live round-trip against a running API. Manual check should scroll the grid to
   confirm pages append without duplicates, confirm a failed next page shows "Try again" without
-  retrying on its own, and pick a day range with both times to confirm the list narrows to the
-  expected minute.
+  retrying on its own, type a filename and press the search icon to confirm requests only fire on
+  submit, use both X controls, and pick a day range with both times to confirm the list narrows to
+  the expected minute.
 
 ## 6. Follow-ups / deferred
 

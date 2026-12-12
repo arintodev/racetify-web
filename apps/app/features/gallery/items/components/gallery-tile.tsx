@@ -39,9 +39,7 @@ export function GalleryTile({
   onMove,
   onDelete,
 }: GalleryTileProps) {
-  const label = item.bibs[0]?.bibText
-    ? `Bib ${item.bibs[0].bibText}`
-    : (item.originalName ?? "Photo")
+  const label = item.originalName ?? "Photo"
   const accessibleName = item.collection
     ? `${label}, ${item.collection.name}`
     : label
