@@ -20,6 +20,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card"
+import { Checkbox } from "@workspace/ui/components/checkbox"
 import {
   Select,
   SelectContent,
@@ -77,16 +78,20 @@ function JobStatusBadge({ status }: { status: string }) {
 export default function AdminJobsPage() {
   const queryClient = useQueryClient()
   const [status, setStatus] = React.useState("all")
+  const [jobType, setJobType] = React.useState("all")
+  const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
+  const [retryingSelected, setRetryingSelected] = React.useState(false)
   const pager = useCursorPagination()
   const cursor = pager.cursor
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
 
   const jobs = useQuery({
-    queryKey: queryKeys.adminJobs({ status, cursor }),
+    queryKey: queryKeys.adminJobs({ status, type: jobType, cursor }),
     queryFn: () =>
       getBrowserApi().requestEnvelope<JobRow[]>("/v1/admin/jobs", {
         query: {
           status: status === "all" ? undefined : status,
+          type: jobType === "all" ? undefined : jobType,
           limit: 25,
           cursor,
         },
@@ -112,15 +117,118 @@ export default function AdminJobsPage() {
   const typeRows = typeStats.data ?? []
   const job = detail.data
 
+  const jobTypeItems = React.useMemo(() => {
+    const types = [...(typeStats.data ?? [])]
+      .map((row) => row.type)
+      .sort((a, b) => a.localeCompare(b))
+    return [
+      { value: "all", label: "All job types" },
+      ...types.map((type) => ({ value: type, label: type })),
+    ]
+  }, [typeStats.data])
+
+  const failedRows = rows.filter((row) => row.status === "failed")
+  const failedIds = failedRows.map((row) => row.id)
+  const selectedFailedIds = failedIds.filter((id) => selectedIds.has(id))
+  const allFailedSelected =
+    failedIds.length > 0 && selectedFailedIds.length === failedIds.length
+  const someFailedSelected = selectedFailedIds.length > 0 && !allFailedSelected
+
+  function clearSelection() {
+    setSelectedIds(new Set())
+  }
+
+  function toggleSelected(jobId: string, checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (checked) next.add(jobId)
+      else next.delete(jobId)
+      return next
+    })
+  }
+
+  function toggleSelectAll(checked: boolean) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      for (const id of failedIds) {
+        if (checked) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }
+
+  function changeStatus(next: string) {
+    setStatus(next)
+    pager.reset()
+    clearSelection()
+  }
+
+  function changeJobType(next: string) {
+    setJobType(next)
+    pager.reset()
+    clearSelection()
+  }
+
+  function removeFromSelection(jobIds: string[]) {
+    const removed = new Set(jobIds)
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      for (const id of removed) next.delete(id)
+      return next
+    })
+  }
+
   async function retry(jobId: string) {
     try {
       await getBrowserApi().request(`/v1/admin/jobs/${jobId}/retry`, {
         method: "POST",
       })
       toast.success("Job re-queued")
+      removeFromSelection([jobId])
       void queryClient.invalidateQueries({ queryKey: ["admin", "jobs"] })
     } catch {
       toast.error("Could not retry the job")
+    }
+  }
+
+  async function retrySelected() {
+    if (selectedFailedIds.length === 0) return
+
+    setRetryingSelected(true)
+    const results = await Promise.allSettled(
+      selectedFailedIds.map((jobId) =>
+        getBrowserApi().request(`/v1/admin/jobs/${jobId}/retry`, {
+          method: "POST",
+        })
+      )
+    )
+    setRetryingSelected(false)
+
+    const retriedIds: string[] = []
+    let failedCount = 0
+    results.forEach((result, index) => {
+      const jobId = selectedFailedIds[index]
+      if (!jobId) return
+      if (result.status === "fulfilled") retriedIds.push(jobId)
+      else failedCount += 1
+    })
+
+    removeFromSelection(retriedIds)
+    void queryClient.invalidateQueries({ queryKey: ["admin", "jobs"] })
+
+    if (failedCount === 0) {
+      toast.success(
+        retriedIds.length === 1
+          ? "Job re-queued"
+          : `${formatNumber(retriedIds.length)} jobs re-queued`
+      )
+    } else if (retriedIds.length === 0) {
+      toast.error("Could not retry the selected jobs")
+    } else {
+      toast.warning(
+        `${formatNumber(retriedIds.length)} re-queued, ${formatNumber(failedCount)} could not be retried`
+      )
     }
   }
 
@@ -203,13 +311,31 @@ export default function AdminJobsPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Select
+            items={jobTypeItems}
+            value={jobType}
+            onValueChange={(value) => {
+              if (typeof value === "string") changeJobType(value)
+            }}
+          >
+            <SelectTrigger
+              className="w-[260px]"
+              aria-label="Filter by job type"
+            >
+              <SelectValue placeholder="All job types" />
+            </SelectTrigger>
+            <SelectContent>
+              {jobTypeItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
             items={statusItems}
             value={status}
             onValueChange={(value) => {
-              if (typeof value === "string") {
-                setStatus(value)
-                pager.reset()
-              }
+              if (typeof value === "string") changeStatus(value)
             }}
           >
             <SelectTrigger className="w-[170px]" aria-label="Filter by status">
@@ -226,6 +352,29 @@ export default function AdminJobsPage() {
           <p className="text-sm text-muted-foreground">
             {jobs.isPending ? "Loading…" : `${rows.length} on this page`}
           </p>
+          {selectedFailedIds.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+              <span className="text-sm text-muted-foreground">
+                {formatNumber(selectedFailedIds.length)} selected
+              </span>
+              <Button
+                size="sm"
+                onClick={() => void retrySelected()}
+                disabled={retryingSelected}
+              >
+                <RotateCcw />
+                {retryingSelected ? "Retrying…" : "Retry selected"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearSelection}
+                disabled={retryingSelected}
+              >
+                Clear
+              </Button>
+            </div>
+          ) : null}
         </div>
 
         {jobs.isError ? (
@@ -245,7 +394,7 @@ export default function AdminJobsPage() {
           <EmptyState
             icon={ListChecks}
             title="No jobs match this filter"
-            description="Choose a different status."
+            description="Choose a different status or job type."
           />
         ) : null}
 
@@ -254,6 +403,17 @@ export default function AdminJobsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-10">
+                    <Checkbox
+                      checked={allFailedSelected}
+                      indeterminate={someFailedSelected}
+                      onCheckedChange={(checked) =>
+                        toggleSelectAll(checked === true)
+                      }
+                      disabled={failedIds.length === 0}
+                      aria-label="Select all failed jobs on this page"
+                    />
+                  </TableHead>
                   <TableHead>Job</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Attempts</TableHead>
@@ -265,6 +425,17 @@ export default function AdminJobsPage() {
               <TableBody>
                 {rows.map((row) => (
                   <TableRow key={row.id}>
+                    <TableCell>
+                      {row.status === "failed" ? (
+                        <Checkbox
+                          checked={selectedIds.has(row.id)}
+                          onCheckedChange={(checked) =>
+                            toggleSelected(row.id, checked === true)
+                          }
+                          aria-label={`Select failed job ${row.id}`}
+                        />
+                      ) : null}
+                    </TableCell>
                     <TableCell>
                       <p className="font-mono text-xs">{row.type}</p>
                       <p className="text-xs text-muted-foreground">{row.id}</p>
@@ -424,8 +595,14 @@ export default function AdminJobsPage() {
           page={pager.page}
           hasMore={Boolean(pagination?.hasMore)}
           canGoPrevious={pager.canGoPrevious}
-          onPrevious={pager.previous}
-          onNext={() => pager.next(pagination?.nextCursor)}
+          onPrevious={() => {
+            pager.previous()
+            clearSelection()
+          }}
+          onNext={() => {
+            pager.next(pagination?.nextCursor)
+            clearSelection()
+          }}
         />
       </div>
     </RequirePermission>
