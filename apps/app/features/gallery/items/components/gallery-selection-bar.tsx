@@ -8,29 +8,28 @@ import { formatNumber } from "@/lib/format"
 
 type GallerySelectionBarProps = {
   selectedCount: number
-  pageSelectedCount: number
-  pageCount: number
+  shownSelectedCount: number
+  shownCount: number
   onMove: () => void
   onDelete: () => void
-  onSelectPage: () => void
-  onDeselectPage: () => void
+  onSelectAll: () => void
+  onDeselectAll: () => void
   onClear: () => void
   onDone: () => void
 }
 
 export function GallerySelectionBar({
   selectedCount,
-  pageSelectedCount,
-  pageCount,
+  shownSelectedCount,
+  shownCount,
   onMove,
   onDelete,
-  onSelectPage,
-  onDeselectPage,
+  onSelectAll,
+  onDeselectAll,
   onClear,
   onDone,
 }: GallerySelectionBarProps) {
-  const allPageSelected = pageCount > 0 && pageSelectedCount === pageCount
-  const includesOtherPages = selectedCount > pageSelectedCount
+  const allShownSelected = shownCount > 0 && shownSelectedCount === shownCount
 
   return (
     <div
@@ -41,21 +40,16 @@ export function GallerySelectionBar({
       <span className="text-sm font-medium" aria-live="polite">
         {formatNumber(selectedCount)} selected
       </span>
-      {includesOtherPages ? (
-        <span className="text-xs text-muted-foreground">
-          Includes photos from other pages
-        </span>
-      ) : null}
 
       <div className="ml-auto flex flex-wrap items-center gap-2">
         <Button
           type="button"
           size="sm"
           variant="ghost"
-          onClick={allPageSelected ? onDeselectPage : onSelectPage}
-          disabled={pageCount === 0}
+          onClick={allShownSelected ? onDeselectAll : onSelectAll}
+          disabled={shownCount === 0}
         >
-          {allPageSelected ? "Deselect page" : "Select page"}
+          {allShownSelected ? "Deselect all" : "Select all"}
         </Button>
         <Button
           type="button"

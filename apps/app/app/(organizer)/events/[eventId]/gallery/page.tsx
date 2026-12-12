@@ -1,7 +1,11 @@
 "use client"
 
 import { queryKeys, type Schemas } from "@workspace/api-client"
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query"
 import {
   CheckSquare,
   FolderOpen,
@@ -31,6 +35,10 @@ import {
   AlertTitle,
 } from "@workspace/ui/components/alert"
 import { Button } from "@workspace/ui/components/button"
+import {
+  DateTimeRangePicker,
+  type DateTimeRangeValue,
+} from "@workspace/ui/components/date-time-range-picker"
 import { Input } from "@workspace/ui/components/input"
 import {
   Select,
@@ -41,8 +49,10 @@ import {
 } from "@workspace/ui/components/select"
 import { Skeleton } from "@workspace/ui/components/skeleton"
 
+import { BackToTopButton } from "@/components/back-to-top-button"
 import { EmptyState } from "@/components/empty-state"
 import { GalleryLightbox } from "@/components/gallery/gallery-lightbox"
+import { InfiniteScrollSentinel } from "@/components/infinite-scroll-sentinel"
 import { PageHeader } from "@/components/page-header"
 import { CollectionCombobox } from "@/features/gallery/components/collection-combobox"
 import {
@@ -64,7 +74,7 @@ import {
 import { getBrowserApi } from "@/lib/api/browser"
 import { RequirePermission } from "@/lib/auth/require-permission"
 import { useCan } from "@/lib/auth/session-provider"
-import { formatNumber } from "@/lib/format"
+import { formatNumber, localDateTimeToIso } from "@/lib/format"
 
 const PAGE_SIZE = 24
 
@@ -94,14 +104,13 @@ export default function EventGalleryPage() {
   const [collectionFilter, setCollectionFilter] = React.useState("all")
   const [bibFilter, setBibFilter] = React.useState("all")
   const [faceFilter, setFaceFilter] = React.useState("all")
+  const [capturedRange, setCapturedRange] = React.useState<
+    DateTimeRangeValue | undefined
+  >(undefined)
   const [faceSearchOpen, setFaceSearchOpen] = React.useState(false)
   const [faceMatches, setFaceMatches] = React.useState<
     Schemas["FaceSearchResultDto"] | null
   >(null)
-  const [cursor, setCursor] = React.useState<string | undefined>(undefined)
-  const [cursorHistory, setCursorHistory] = React.useState<
-    Array<string | undefined>
-  >([])
   const [selectedItemId, setSelectedItemId] = React.useState<string | null>(
     null
   )
@@ -117,13 +126,26 @@ export default function EventGalleryPage() {
     MoveItemRef[]
   >([])
 
+  const capturedFrom = capturedRange?.from
+    ? localDateTimeToIso(capturedRange.from)
+    : undefined
+  const capturedTo = capturedRange?.to
+    ? localDateTimeToIso(capturedRange.to, "end")
+    : undefined
+
   React.useEffect(() => {
-    setCursor(undefined)
-    setCursorHistory([])
     setSelectionMode(false)
     setSelectedItems(new Map())
     setFaceMatches(null)
-  }, [query, bibQuery, collectionFilter, bibFilter, faceFilter])
+  }, [
+    query,
+    bibQuery,
+    collectionFilter,
+    bibFilter,
+    faceFilter,
+    capturedFrom,
+    capturedTo,
+  ])
 
   const event = useQuery({
     queryKey: queryKeys.event(eventId),
@@ -139,16 +161,17 @@ export default function EventGalleryPage() {
       ),
   })
 
-  const items = useQuery({
+  const items = useInfiniteQuery({
     queryKey: queryKeys.galleryItems(eventId, {
       q: query.trim() || undefined,
       bib: bibQuery.trim() || undefined,
       collectionId: collectionFilter === "all" ? undefined : collectionFilter,
       hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
       hasFace: faceFilter === "all" ? undefined : faceFilter === "with",
-      cursor,
+      capturedFrom,
+      capturedTo,
     }),
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       getBrowserApi().requestEnvelope<GalleryItem[]>(
         `/v1/events/${eventId}/gallery/items`,
         {
@@ -159,16 +182,31 @@ export default function EventGalleryPage() {
               collectionFilter === "all" ? undefined : collectionFilter,
             hasBib: bibFilter === "all" ? undefined : bibFilter === "with",
             hasFace: faceFilter === "all" ? undefined : faceFilter === "with",
+            capturedFrom,
+            capturedTo,
             limit: PAGE_SIZE,
-            cursor,
+            cursor: pageParam,
           },
         }
       ),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) =>
+      lastPage.meta.pagination?.hasMore
+        ? (lastPage.meta.pagination.nextCursor ?? undefined)
+        : undefined,
   })
 
-  const rows = items.data?.data ?? []
+  const rows = React.useMemo(
+    () => items.data?.pages.flatMap((page) => page.data) ?? [],
+    [items.data]
+  )
+
+  // Stable so the sentinel's IntersectionObserver is not re-created on every render.
+  const loadNextPage = React.useCallback(() => {
+    void items.fetchNextPage()
+  }, [items.fetchNextPage])
+
   const displayedRows = faceMatches ? faceMatches.items : rows
-  const pagination = items.data?.meta.pagination
   const selectedItem =
     displayedRows.find((item) => item.id === selectedItemId) ?? null
   const deleteItem = displayedRows.find((item) => item.id === deleteItemId)
@@ -177,7 +215,8 @@ export default function EventGalleryPage() {
     Boolean(bibQuery.trim()) ||
     collectionFilter !== "all" ||
     bibFilter !== "all" ||
-    faceFilter !== "all"
+    faceFilter !== "all" ||
+    Boolean(capturedFrom || capturedTo)
 
   function invalidate() {
     invalidateGalleryItemQueries(queryClient, eventId)
@@ -210,7 +249,7 @@ export default function EventGalleryPage() {
     })
   }
 
-  function selectPage() {
+  function selectAllShown() {
     const next = new Map(selectedItems)
     let capped = false
     for (const item of displayedRows) {
@@ -227,7 +266,7 @@ export default function EventGalleryPage() {
     setSelectedItems(next)
   }
 
-  function deselectPage() {
+  function deselectAllShown() {
     const next = new Map(selectedItems)
     for (const item of displayedRows) next.delete(item.id)
     setSelectedItems(next)
@@ -355,19 +394,6 @@ export default function EventGalleryPage() {
     }
   }
 
-  function nextPage() {
-    if (!pagination?.nextCursor) return
-    setCursorHistory((history) => [...history, cursor])
-    setCursor(pagination.nextCursor ?? undefined)
-  }
-
-  function previousPage() {
-    const history = [...cursorHistory]
-    const previous = history.pop()
-    setCursorHistory(history)
-    setCursor(previous)
-  }
-
   const collectionItems = collections.data ?? []
 
   return (
@@ -438,7 +464,7 @@ export default function EventGalleryPage() {
               {" · "}
               {faceMatches
                 ? `${formatNumber(faceMatches.matchCount)} face matches`
-                : `${rows.length} on this page`}
+                : `${formatNumber(rows.length)} photos shown`}
             </p>
           </div>
 
@@ -468,6 +494,13 @@ export default function EventGalleryPage() {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 lg:ml-auto">
+              <DateTimeRangePicker
+                value={capturedRange}
+                onChange={setCapturedRange}
+                placeholder="Capture date & time"
+                aria-label="Filter by capture date and time"
+                className="w-[280px]"
+              />
               <Select
                 items={bibPresenceItems}
                 value={bibFilter}
@@ -552,14 +585,14 @@ export default function EventGalleryPage() {
         {selectionMode ? (
           <GallerySelectionBar
             selectedCount={selectedItems.size}
-            pageSelectedCount={
+            shownSelectedCount={
               displayedRows.filter((item) => selectedItems.has(item.id)).length
             }
-            pageCount={displayedRows.length}
+            shownCount={displayedRows.length}
             onMove={openMoveForSelected}
             onDelete={openDeleteForSelected}
-            onSelectPage={selectPage}
-            onDeselectPage={deselectPage}
+            onSelectAll={selectAllShown}
+            onDeselectAll={deselectAllShown}
             onClear={clearSelection}
             onDone={exitSelectionMode}
           />
@@ -603,7 +636,7 @@ export default function EventGalleryPage() {
             }
             description={
               hasFilters
-                ? "Try another collection, bib filter, or search term."
+                ? "Try another collection, capture time, bib filter, or search term."
                 : "Upload the first photos for this event."
             }
             action={
@@ -616,6 +649,7 @@ export default function EventGalleryPage() {
                     setCollectionFilter("all")
                     setBibFilter("all")
                     setFaceFilter("all")
+                    setCapturedRange(undefined)
                   }}
                 >
                   Reset filters
@@ -651,33 +685,17 @@ export default function EventGalleryPage() {
           </div>
         ) : null}
 
-        {faceMatches ? null : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              {cursorHistory.length > 0
-                ? `Page ${cursorHistory.length + 1}`
-                : "Page 1"}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={previousPage}
-                disabled={cursorHistory.length === 0}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={nextPage}
-                disabled={!pagination?.hasMore}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        )}
+        {!faceMatches && rows.length > 0 ? (
+          <InfiniteScrollSentinel
+            hasMore={Boolean(items.hasNextPage)}
+            loading={items.isFetchingNextPage}
+            error={items.isFetchNextPageError}
+            onLoadMore={loadNextPage}
+            onRetry={loadNextPage}
+          />
+        ) : null}
+
+        <BackToTopButton />
 
         <GalleryLightbox
           item={selectedItem}

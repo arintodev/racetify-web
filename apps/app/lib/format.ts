@@ -89,6 +89,34 @@ export function joinDateTime(date: string, time: string) {
   return `${date}T${time || "09:00"}`
 }
 
+/**
+ * Parses a local `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm` value and returns its ISO instant.
+ *
+ * `edge` picks the untitled parts of a date-only value and seconds/milliseconds, so a filter's
+ * upper bound includes the whole final minute (`"end"`) rather than stopping at its first second.
+ */
+export function localDateTimeToIso(
+  value: string,
+  edge: "start" | "end" = "start"
+): string | undefined {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number)
+  if (!year || !month || !day) return undefined
+
+  const timeMatch = /T(\d{2}):(\d{2})/.exec(value)
+  const hour = timeMatch ? Number(timeMatch[1]) : edge === "end" ? 23 : 0
+  const minute = timeMatch ? Number(timeMatch[2]) : edge === "end" ? 59 : 0
+  const date = new Date(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute,
+    edge === "end" ? 59 : 0,
+    edge === "end" ? 999 : 0
+  )
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
+}
+
 export function formatDistance(distanceKm: number): string {
   const value = Number.isInteger(distanceKm)
     ? distanceKm.toString()
